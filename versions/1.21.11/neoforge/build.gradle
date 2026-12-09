@@ -106,6 +106,11 @@ dependencies {
 	jarJar(implementation("io.github.jaredmdobson:concentus:${project.concentus_version}"))
 	// Music app (MP3 player): JLayer (LGPL-2.1), unmodified.
 	jarJar(implementation("javazoom:jlayer:${project.jlayer_version}"))
+	jarJar(implementation("org.jcodec:jcodec:0.2.5") { transitive = false })
+	jarJar(implementation("com.googlecode.soundlibs:vorbisspi:1.0.3.3") { transitive = false })
+	jarJar(implementation("com.googlecode.soundlibs:jorbis:0.0.17.4") { transitive = false })
+	jarJar(implementation("com.googlecode.soundlibs:tritonus-share:0.3.7.4") { transitive = false })
+	jarJar(implementation("org.jflac:jflac-codec:1.5.2") { transitive = false })
 	// Na 1.21.11 o MDG não aceita mais o additionalRuntimeClasspath (o implementation acima já põe o Concentus no run).
 	// Só no ambiente de teste (não vão no jar): -Pvoice = Simple Voice Chat, -Pmap = squaremap, -Pshaders = Iris, nas versões NeoForge 1.21.11.
 	if (project.hasProperty("voice")) {

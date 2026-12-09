@@ -35,8 +35,18 @@ final class BrowserApp extends AppContent {
 	private float pageX, pageY, pageW, pageH, scale = 1f;
 	private boolean pagePressed;
 
+	/** A line shown above the page until the player closes it (lang key), or null. */
+	private final String notice;
+	private boolean noticeClosed;
+	private static final float NOTICE_H = 24f;
+
 	BrowserApp(String home) {
+		this(home, null);
+	}
+
+	BrowserApp(String home, String notice) {
 		this.home = home;
+		this.notice = notice;
 	}
 
 	@Override
@@ -192,14 +202,18 @@ final class BrowserApp extends AppContent {
 	void draw(Graphics2D g, PhoneOS os, float x, float y, float w, float h, Color accent) {
 		web = os.web();
 		scale = os.renderScale();
+		float top = notice != null && !noticeClosed ? NOTICE_H : 0;
 		pageX = x;
-		pageY = y;
+		pageY = y + top;
 		pageW = w;
-		pageH = h - BAR_H;
+		pageH = h - BAR_H - top;
 		String status = web.status();
+		if (top > 0) {
+			drawNotice(g, x, y, w);
+		}
 
 		if (status == null || !status.isEmpty()) {
-			drawMessage(g, x, y, w, pageH, status);
+			drawMessage(g, x, pageY, w, pageH, status);
 		} else {
 			if (!started) {
 				started = true;
@@ -212,6 +226,18 @@ final class BrowserApp extends AppContent {
 			}
 		}
 		drawBar(g, os, x, y + h - BAR_H, w, status != null && status.isEmpty());
+	}
+
+	private void drawNotice(Graphics2D g, float x, float y, float w) {
+		g.setColor(new Color(0xFFF4CC));
+		g.fill(new Rectangle2D.Float(x, y, w, NOTICE_H));
+		g.setColor(INK);
+		g.setFont(Ui.font(Font.PLAIN, 7.2f));
+		Ui.text(g, fit(g, Lang.t(notice), w - 30), x + 8, y + 15);
+		boolean down = hit("notice_close", x + w - 22, y + 3, 18, 18, PhoneSound.BUTTON, () -> noticeClosed = true);
+		g.setColor(down ? MUTED : INK);
+		g.setFont(Ui.font(Font.BOLD, 9f));
+		Ui.centered(g, "×", x + w - 13, y + 15.5f);
 	}
 
 	private void drawMessage(Graphics2D g, float x, float y, float w, float h, String status) {

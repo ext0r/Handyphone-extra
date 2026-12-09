@@ -110,7 +110,7 @@ public final class PhoneOS {
 		Map.entry("camera", new CameraApp()), Map.entry("gallery", gallery), Map.entry("map", map), Map.entry("phone", phone),
 		Map.entry("about", new AboutApp()), Map.entry("feed", feed), Map.entry("facetime", new PhoneApp(true)),
 		Map.entry("browser", new BrowserApp(BrowserApp.HOME)), Map.entry("shorts", new BrowserApp("https://m.youtube.com/shorts")),
-		Map.entry("tiktok", new BrowserApp("https://www.tiktok.com/foryou")), Map.entry("music", new MusicApp())
+		Map.entry("tiktok", new BrowserApp("https://www.tiktok.com/foryou", "handyphone.tiktok.notice")), Map.entry("music", new MusicApp())
 	);
 
 	/** Reduzir e comprimir imagem custa CPU: nunca na thread de desenho nem na do jogo. */

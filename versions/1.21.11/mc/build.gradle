@@ -55,6 +55,11 @@ dependencies {
 	// Som dos clipes (1.6): quem leva este módulo embute o Concentus (o neoforge1.21.11 por jar-in-jar).
 	compileOnly "io.github.jaredmdobson:concentus:${project.concentus_version}"
 	compileOnly "javazoom:jlayer:${project.jlayer_version}"
+	compileOnly("org.jcodec:jcodec:0.2.5") { transitive = false }
+	compileOnly("com.googlecode.soundlibs:vorbisspi:1.0.3.3") { transitive = false }
+	compileOnly("com.googlecode.soundlibs:jorbis:0.0.17.4") { transitive = false }
+	compileOnly("com.googlecode.soundlibs:tritonus-share:0.3.7.4") { transitive = false }
+	compileOnly("org.jflac:jflac-codec:1.5.2") { transitive = false }
 }
 
 tasks.withType(JavaCompile).configureEach {

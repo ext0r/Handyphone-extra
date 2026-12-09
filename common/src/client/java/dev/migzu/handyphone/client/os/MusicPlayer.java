@@ -2,9 +2,7 @@ package dev.migzu.handyphone.client.os;
 
 import io.github.jaredmdobson.concentus.OpusApplication;
 import io.github.jaredmdobson.concentus.OpusEncoder;
-import java.io.BufferedInputStream;
 import java.io.IOException;
-import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -16,13 +14,9 @@ import java.util.stream.Stream;
 import javax.sound.sampled.AudioFormat;
 import javax.sound.sampled.AudioSystem;
 import javax.sound.sampled.SourceDataLine;
-import javazoom.jl.decoder.Bitstream;
-import javazoom.jl.decoder.Decoder;
-import javazoom.jl.decoder.Header;
-import javazoom.jl.decoder.SampleBuffer;
 
 /**
- * The Music app's MP3 player: the .mp3 files in one folder on this computer (handyphone/music), played on its own thread to the
+ * The Music app's player: the songs (MP3, M4A, OGG, FLAC, WAV, AIFF; see AudioDecoder) in one folder on this computer (handyphone/music), played on its own thread to the
  * computer's speakers. When the server allows it and the player turns it on, the same audio also goes out quietly as 20 ms Opus frames
  * (48 kHz mono, what Simple Voice Chat plays) so people nearby hear it; the server plays them at the player's position.
  */
@@ -34,8 +28,6 @@ public final class MusicPlayer {
 	static final float NEARBY_GAIN = 0.3f;
 	private static final int RATE = 48_000, FRAME = 960, BITRATE = 32_000, MAX_SONGS = 500;
 
-	/** MP3 through JLayer; WAV, AIFF and AU through Java's own sound reader. */
-	private static final java.util.regex.Pattern TYPES = java.util.regex.Pattern.compile(".+[.](mp3|wav|aiff?|au)");
 	private final Runnable onChange;
 	private volatile List<Song> songs = List.of();
 	private volatile int current = -1;
@@ -71,7 +63,7 @@ public final class MusicPlayer {
 		try {
 			Files.createDirectories(dir);
 			try (Stream<Path> files = Files.list(dir)) {
-				files.filter(p -> TYPES.matcher(p.getFileName().toString().toLowerCase(Locale.ROOT)).matches() && Files.isRegularFile(p))
+				files.filter(p -> AudioDecoder.TYPES.matcher(p.getFileName().toString().toLowerCase(Locale.ROOT)).matches() && Files.isRegularFile(p))
 					.sorted().limit(MAX_SONGS)
 					.forEach(p -> {
 						String n = p.getFileName().toString();
@@ -168,19 +160,11 @@ public final class MusicPlayer {
 	/** One song on its own thread; quits as soon as another starts (generation changes). */
 	private void run(int gen, Song song) {
 		SourceDataLine line = null;
-		Bitstream bitstream = null;
 		Nearby out = new Nearby();
-		try (InputStream in = new BufferedInputStream(Files.newInputStream(song.path()))) {
-			if (!song.path().getFileName().toString().toLowerCase(Locale.ROOT).endsWith(".mp3")) {
-				line = runPcm(gen, in, out);
-			} else {
-			bitstream = new Bitstream(in);
-			Decoder decoder = new Decoder();
+		try (AudioDecoder decoder = AudioDecoder.open(song.path())) {
 			AudioFormat format = null;
-			for (Header h; gen == generation && (h = bitstream.readFrame()) != null;) {
-				SampleBuffer buf = (SampleBuffer) decoder.decodeFrame(h, bitstream);
-				bitstream.closeFrame();
-				int channels = buf.getChannelCount(), rate = buf.getSampleFrequency();
+			for (AudioDecoder.Chunk c; gen == generation && (c = decoder.next()) != null;) {
+				int channels = c.channels(), rate = c.rate(), n = c.n();
 				if (format == null || format.getChannels() != channels || (int) format.getSampleRate() != rate) {
 					if (line != null) {
 						line.drain();
@@ -199,14 +183,13 @@ public final class MusicPlayer {
 					break;
 				}
 				failures = 0;
-				short[] pcm = buf.getBuffer();
-				int n = buf.getBufferLength();
+				short[] pcm = c.pcm();
 				byte[] bytes = new byte[n * 2];
 				float v = volume;
 				for (int i = 0; i < n; i++) {
-					int s = Math.round(pcm[i] * v);
-					bytes[2 * i] = (byte) s;
-					bytes[2 * i + 1] = (byte) (s >> 8);
+					int x = Math.round(pcm[i] * v);
+					bytes[2 * i] = (byte) x;
+					bytes[2 * i + 1] = (byte) (x >> 8);
 				}
 				Consumer<byte[][]> sink = nearby;
 				if (sink != null) {
@@ -217,19 +200,12 @@ public final class MusicPlayer {
 			if (line != null && gen == generation) {
 				line.drain();
 			}
-			}
 		} catch (Exception e) {
 			// A broken or unsupported file: skip to the next one below.
 			failures++;
 		} finally {
 			if (line != null) {
 				line.close();
-			}
-			if (bitstream != null) {
-				try {
-					bitstream.close();
-				} catch (Exception ignored) {
-				}
 			}
 		}
 		afterSong(gen);
@@ -241,47 +217,6 @@ public final class MusicPlayer {
 		} else if (gen == generation) {
 			playing = false;
 			onChange.run();
-		}
-	}
-
-	/** WAV, AIFF or AU: read by Java, turned into 16-bit PCM, played like the MP3 frames. Returns the line so the caller closes it. */
-	private SourceDataLine runPcm(int gen, InputStream in, Nearby out) throws Exception {
-		javax.sound.sampled.AudioInputStream raw = AudioSystem.getAudioInputStream(in);
-		AudioFormat src = raw.getFormat();
-		int channels = src.getChannels(), rate = (int) src.getSampleRate();
-		AudioFormat format = new AudioFormat(rate, 16, channels, true, false);
-		try (javax.sound.sampled.AudioInputStream pcmIn = AudioSystem.getAudioInputStream(format, raw)) {
-			SourceDataLine line = AudioSystem.getSourceDataLine(format);
-			line.open(format, rate * channels * 2 / 5);
-			line.start();
-			byte[] bytes = new byte[channels * 2 * 1152];
-			short[] pcm = new short[bytes.length / 2];
-			for (int got; gen == generation && (got = pcmIn.readNBytes(bytes, 0, bytes.length)) > 0;) {
-				while (!playing && gen == generation) {
-					Thread.sleep(50);
-				}
-				if (gen != generation) {
-					break;
-				}
-				failures = 0;
-				int n = got / 2 / channels * channels;
-				float v = volume;
-				for (int i = 0; i < n; i++) {
-					pcm[i] = (short) ((bytes[2 * i] & 0xFF) | (bytes[2 * i + 1] << 8));
-					int x = Math.round(pcm[i] * v);
-					bytes[2 * i] = (byte) x;
-					bytes[2 * i + 1] = (byte) (x >> 8);
-				}
-				Consumer<byte[][]> sink = nearby;
-				if (sink != null) {
-					out.feed(pcm, n, channels, rate, sink);
-				}
-				line.write(bytes, 0, n * 2);
-			}
-			if (gen == generation) {
-				line.drain();
-			}
-			return line;
 		}
 	}
 

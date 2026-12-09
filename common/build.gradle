@@ -35,6 +35,11 @@ dependencies {
 	compileOnly "com.google.code.gson:gson:${project.gson_common_version}"
 	// Music app: MP3 decoding (JLayer) and Opus for nearby listeners (Concentus); the loaders' jars bundle both.
 	compileOnly "javazoom:jlayer:${project.jlayer_version}"
+	compileOnly("org.jcodec:jcodec:0.2.5") { transitive = false }
+	compileOnly("com.googlecode.soundlibs:vorbisspi:1.0.3.3") { transitive = false }
+	compileOnly("com.googlecode.soundlibs:jorbis:0.0.17.4") { transitive = false }
+	compileOnly("com.googlecode.soundlibs:tritonus-share:0.3.7.4") { transitive = false }
+	compileOnly("org.jflac:jflac-codec:1.5.2") { transitive = false }
 	compileOnly "io.github.jaredmdobson:concentus:${project.concentus_version}"
 	compileOnly "org.slf4j:slf4j-api:${project.slf4j_version}"
 	// APIs opcionais: só VoiceLink e SquaremapLink as tocam, e só depois de conferir que o mod está instalado.
