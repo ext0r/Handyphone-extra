@@ -64,8 +64,8 @@ public final class CallService {
 		long accumulatedMs;
 		/** O toque nunca chegou (bloqueou quem liga, offline, sem o mod, ou saiu do jogo tocando): só o prazo decide. */
 		boolean fake;
-		/** FaceTime: the camera is on (last frame was a picture, not "camera off"); only then are the surroundings sent. */
-		boolean video;
+		/** FaceTime: when the last picture was relayed (0 = camera off); see {@link #cameraOn}. */
+		long videoAt;
 		/** FaceTime: this person is recording the call (everyone else sees a badge). */
 		boolean recording;
 		/** Game sounds relayed in the current one-second window (rate limit). */
@@ -465,6 +465,11 @@ public final class CallService {
 		}
 		if (part == 0) {
 			boolean off = parts == 1 && data.length == 0;
+			if (off && me.videoAt != 0) {
+				// Camera off counts at once, even inside the frame-rate window: the surroundings stop with it.
+				me.videoAt = 0;
+				rebuildSnapshot();
+			}
 			if (!off && (data.length < 3 || (data[0] & 0xFF) != 0xFF || (data[1] & 0xFF) != 0xD8 || (data[2] & 0xFF) != 0xFF)) {
 				return;
 			}
@@ -480,9 +485,12 @@ public final class CallService {
 			}
 			lastVideo.put(who, now);
 			videoFrame.put(who, new int[] {seq, parts, 1});
-			if (me.video == off) {
-				me.video = !off;
-				rebuildSnapshot();
+			if (!off) {
+				boolean was = cameraOn(me, now);
+				me.videoAt = now;
+				if (!was) {
+					rebuildSnapshot();
+				}
 			}
 		} else {
 			// Later parts only of the frame whose first part was accepted, each once, and never empty.
@@ -670,7 +678,7 @@ public final class CallService {
 		for (Participant p : call.parts.values()) {
 			if (p.status != Status.IN_CALL) {
 				p.recording = false;
-				p.video = false;
+				p.videoAt = 0;
 			}
 		}
 		for (Map.Entry<UUID, Participant> rec : call.parts.entrySet()) {
@@ -684,6 +692,11 @@ public final class CallService {
 				}
 			}
 		}
+	}
+
+	/** FaceTime camera counts as on while pictures keep coming (a phone put away just stops sending them). */
+	private static boolean cameraOn(Participant p, long now) {
+		return p.videoAt != 0 && now - p.videoAt < 1500;
 	}
 
 	/** Most game sounds one caller may send per second; the rest are dropped. */
@@ -703,7 +716,7 @@ public final class CallService {
 			return;
 		}
 		Participant me = call.parts.get(who);
-		if (me == null || me.status != Status.IN_CALL || !me.video || me.muted) {
+		if (me == null || me.status != Status.IN_CALL || !cameraOn(me, now()) || me.muted) {
 			return;
 		}
 		long now = now();
@@ -737,7 +750,7 @@ public final class CallService {
 	/** FaceTime: {@code who} started or stopped recording the call; everyone else in it is told. */
 	void record(UUID who, long id, boolean on) {
 		PhoneConfig config = PhoneService.config();
-		if (on && (!config.callRecording || !config.videoCallsEnabled || !config.clipsEnabled || owner.isMuted(who))) {
+		if (on && (!config.callRecording || !config.videoCallsEnabled || !config.clipsEnabled || !config.clipVoiceRecording || owner.isMuted(who))) {
 			return;
 		}
 		Call call = byPlayer.get(who);
@@ -995,7 +1008,7 @@ public final class CallService {
 			for (Call call : calls.values()) {
 				for (Map.Entry<UUID, Participant> e : call.parts.entrySet()) {
 					List<UUID> hears = listeners.get(e.getKey());
-					if (call.active && e.getValue().status == Status.IN_CALL && e.getValue().video && hears != null) {
+					if (call.active && e.getValue().status == Status.IN_CALL && cameraOn(e.getValue(), now()) && hears != null) {
 						background.put(e.getKey(), hears);
 					}
 				}

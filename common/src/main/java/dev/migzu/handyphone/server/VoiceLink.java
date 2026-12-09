@@ -256,7 +256,8 @@ public final class VoiceLink implements VoicechatPlugin {
 	 */
 	private static void relayBackground(VoicechatServerApi api, VoicechatConnection from, UUID speaker, MicrophonePacket packet,
 		VoiceRouting.Snapshot snapshot, double reach) {
-		if (snapshot.muted().contains(speaker)) {
+		// Anyone in a phone call (even muted in it) is never a bystander: their voice goes only where the call sends it.
+		if (snapshot.muted().contains(speaker) || snapshot.where().containsKey(speaker)) {
 			return;
 		}
 		de.maxhenkel.voicechat.api.ServerPlayer sp = from.getPlayer();

@@ -82,6 +82,10 @@ public final class CallRecorder {
 		callChannels = Set.copyOf(set);
 	}
 
+	public boolean hasPlayers() {
+		return !callChannels.isEmpty();
+	}
+
 	/** A voice-chat channel that carries the call (other channels, such as voice-chat groups, are not recorded). */
 	public boolean callChannel(UUID channel) {
 		return callChannels.contains(channel);

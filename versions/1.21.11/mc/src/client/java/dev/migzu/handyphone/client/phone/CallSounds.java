@@ -41,7 +41,7 @@ public final class CallSounds implements SoundEventListener {
 			registered = true;
 		}
 		CallRecorder recorder = CallRecorder.active();
-		if (recorder != null && mc.getConnection() != null && mc.level != null && mc.level.getGameTime() % 20 == 0) {
+		if (recorder != null && mc.getConnection() != null && mc.level != null && (!recorder.hasPlayers() || mc.level.getGameTime() % 20 == 0)) {
 			recorder.setPlayers(mc.getConnection().getOnlinePlayerIds());
 		}
 	}

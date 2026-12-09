@@ -244,8 +244,14 @@ final class CallScreen extends AppContent {
 	 * someone else records the call.
 	 */
 	private void drawRecording(Graphics2D g, PhoneOS os, PhoneData.Call call, float x, float y, float w) {
-		if (!call.recorders.isEmpty()) {
-			String first = call.recorders.iterator().next();
+		String first = null;
+		for (String n : call.recorders) {
+			if (call.parts.stream().anyMatch(p -> p.number().equals(n) && p.joined())) {
+				first = n;
+				break;
+			}
+		}
+		if (first != null) {
 			String text = Lang.t("handyphone.facetime.recorded_by", os.data.displayName(first));
 			g.setFont(Ui.font(Font.BOLD, 7.2f));
 			float tw = Math.min(w - 20, Ui.textWidth(g, text) + 20), bx = x + (w - tw) / 2f;
