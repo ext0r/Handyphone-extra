@@ -30,7 +30,7 @@ import java.util.zip.ZipFile;
  */
 public final class Updater {
 	/** This build's HPhone-EX version: bump it together with the release tag. */
-	public static final String VERSION = "1.0.7";
+	public static final String VERSION = "1.0.8";
 	public static final String REPO = "ext0r/Handyphone-extra";
 	private static final String API = "https://api.github.com/repos/" + REPO + "/releases/latest";
 	private static final long MAX_JAR_BYTES = 64L * 1024 * 1024;

@@ -170,6 +170,7 @@
 	"handyphone.command.wipe.failed": "Der Beweis konnte nicht in %s archiviert werden; es wurde nichts gelöscht.",
 	"handyphone.command.wipe.done": "Gelöscht: %1$s Nachricht(en), %2$s Gruppe(n), %3$s Foto(s) und %4$s Ort(e). Beweis gespeichert in %5$s",
 	"handyphone.disconnect.flood": "Zu viele Handy-Pakete",
+	"handyphone.disconnect.version": "Dieser Server nutzt HPhone-EX %s, dein HPhone-EX ist eine andere Version. Installiere diese Version von github.com/ext0r/Handyphone-extra/releases (wenn ein Update heruntergeladen wurde, starte Minecraft einfach neu).",
 	"handyphone.disconnect.photo_flood": "Zu viele ungültige Foto-Pakete",
 	"handyphone.app.map": "Karte",
 	"handyphone.app.contacts": "Kontakte",

@@ -170,6 +170,7 @@
 	"handyphone.command.wipe.failed": "Не удалось архивировать доказательства в %s; ничего не удалено.",
 	"handyphone.command.wipe.done": "Удалено: сообщений — %1$s, групп — %2$s, фото — %3$s, мест — %4$s. Доказательства сохранены в %5$s",
 	"handyphone.disconnect.flood": "Слишком много пакетов телефона",
+	"handyphone.disconnect.version": "Этот сервер использует HPhone-EX %s, а у вас другая версия HPhone-EX. Установите эту версию с github.com/ext0r/Handyphone-extra/releases (если обновление уже загружено, просто перезапустите Minecraft).",
 	"handyphone.disconnect.photo_flood": "Слишком много недопустимых пакетов фото",
 	"handyphone.app.map": "Карта",
 	"handyphone.app.contacts": "Контакты",

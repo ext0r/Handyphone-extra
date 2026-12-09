@@ -170,6 +170,7 @@
 	"handyphone.command.wipe.failed": "Não foi possível arquivar a prova em %s; nada foi apagado.",
 	"handyphone.command.wipe.done": "Apagado: %1$s mensagem(ns), %2$s grupo(s), %3$s foto(s) e %4$s local(is). Prova guardada em %5$s",
 	"handyphone.disconnect.flood": "Pacotes do celular em excesso",
+	"handyphone.disconnect.version": "Este servidor usa o HPhone-EX %s, e o seu HPhone-EX é de outra versão. Instale essa versão em github.com/ext0r/Handyphone-extra/releases (se ele avisou que baixou uma atualização, só reinicie o Minecraft).",
 	"handyphone.disconnect.photo_flood": "Pacotes de foto inválidos em excesso",
 	"handyphone.app.map": "Mapa",
 	"handyphone.app.contacts": "Contatos",

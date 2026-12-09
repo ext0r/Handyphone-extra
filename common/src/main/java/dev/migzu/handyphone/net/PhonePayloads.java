@@ -1752,6 +1752,23 @@ public final class PhonePayloads {
 	}
 
 	/** FaceTime, server to client: {@code number} is recording the call now (or stopped). */
+	/**
+	 * Never sent: the client only listens on its channel. A server kicks any phone that lacks it, with a "get version X" message, instead of
+	 * crashing it with packets it can't read. RULE: whenever any packet's format changes, rename the channel (proto_3, proto_4...).
+	 */
+	public record Protocol() implements Payload {
+		public static final PacketType<Protocol> TYPE = PacketType.of("proto_2", buf -> new Protocol());
+
+		@Override
+		public void write(PhoneBuf buf) {
+		}
+
+		@Override
+		public PacketType<Protocol> type() {
+			return TYPE;
+		}
+	}
+
 	public record CallRecording(String number, boolean on) implements Payload {
 		public static final PacketType<CallRecording> TYPE = PacketType.of("call_recording", CallRecording::new);
 
@@ -2550,7 +2567,8 @@ public final class PhonePayloads {
 		CallVideoFrame.TYPE,
 		ExtrasInfo.TYPE,
 		CallSoundsFrom.TYPE,
-		CallRecording.TYPE
+		CallRecording.TYPE,
+		Protocol.TYPE
 	);
 
 	/** Pacotes do celular para o servidor, na ordem em que a plataforma os registra. */

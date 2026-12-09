@@ -170,6 +170,7 @@
 	"handyphone.command.wipe.failed": "Impossible d'archiver la preuve dans %s ; rien n'a été supprimé.",
 	"handyphone.command.wipe.done": "Supprimé : %1$s message(s), %2$s groupe(s), %3$s photo(s) et %4$s lieu(x). Preuve conservée dans %5$s",
 	"handyphone.disconnect.flood": "Trop de paquets du téléphone",
+	"handyphone.disconnect.version": "Ce serveur utilise HPhone-EX %s et votre HPhone-EX est une autre version. Installez cette version depuis github.com/ext0r/Handyphone-extra/releases (s'il a indiqué avoir téléchargé une mise à jour, redémarrez simplement Minecraft).",
 	"handyphone.disconnect.photo_flood": "Trop de paquets de photo non valides",
 	"handyphone.app.map": "Carte",
 	"handyphone.app.contacts": "Contacts",

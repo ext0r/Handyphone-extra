@@ -170,6 +170,7 @@
 	"handyphone.command.wipe.failed": "No se pudo archivar la prueba en %s; no se borró nada.",
 	"handyphone.command.wipe.done": "Borrado: %1$s mensaje(s), %2$s grupo(s), %3$s foto(s) y %4$s lugar(es). Prueba guardada en %5$s",
 	"handyphone.disconnect.flood": "Demasiados paquetes del teléfono",
+	"handyphone.disconnect.version": "Este servidor usa HPhone-EX %s y tu HPhone-EX es otra versión. Instala esa versión desde github.com/ext0r/Handyphone-extra/releases (si te avisó que descargó una actualización, solo reinicia Minecraft).",
 	"handyphone.disconnect.photo_flood": "Demasiados paquetes de foto no válidos",
 	"handyphone.app.map": "Mapa",
 	"handyphone.app.contacts": "Contactos",

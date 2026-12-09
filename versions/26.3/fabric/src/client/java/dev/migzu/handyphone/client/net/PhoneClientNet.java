@@ -399,6 +399,9 @@ public final class PhoneClientNet implements PhoneBackend {
 				Minecraft.getInstance().execute(() -> dev.migzu.handyphone.client.phone.CallSounds.play(packet.sounds()));
 			}
 		});
+		// Only listened on, so the server sees this version (see PhonePayloads.Protocol).
+		FabricClientNet.receive(PhonePayloads.Protocol.TYPE, (packet, ctx) -> {
+		});
 		FabricClientNet.receive(PhonePayloads.CallRecording.TYPE, (packet, ctx) -> {
 			synchronized (os) {
 				os.applyCallRecording(packet.number(), packet.on());

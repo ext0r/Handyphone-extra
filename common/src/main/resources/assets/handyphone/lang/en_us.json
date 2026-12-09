@@ -170,6 +170,7 @@
 	"handyphone.command.wipe.failed": "Couldn't archive the evidence in %s; nothing was deleted.",
 	"handyphone.command.wipe.done": "Deleted: %1$s message(s), %2$s group(s), %3$s photo(s) and %4$s place(s). Evidence kept in %5$s",
 	"handyphone.disconnect.flood": "Too many phone packets",
+	"handyphone.disconnect.version": "This server runs HPhone-EX %s, and your HPhone-EX is a different version. Install that version from github.com/ext0r/Handyphone-extra/releases (if it says an update was downloaded, just restart Minecraft).",
 	"handyphone.disconnect.photo_flood": "Too many invalid photo packets",
 	"handyphone.app.map": "Map",
 	"handyphone.app.contacts": "Contacts",

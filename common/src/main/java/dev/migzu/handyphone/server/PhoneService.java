@@ -429,6 +429,11 @@ public final class PhoneService {
 	public static void onJoin(PhonePlayer player) {
 		PhoneService service = instance;
 		if (service != null && !service.locked) {
+			// A phone of another HPhone-EX version would crash on packets it reads differently: send it off with what to install.
+			if (player.canSend(PhonePayloads.Sync.TYPE) && !player.canSend(PhonePayloads.Protocol.TYPE)) {
+				player.disconnect(new Msg("handyphone.disconnect.version", dev.migzu.handyphone.update.Updater.VERSION));
+				return;
+			}
 			service.sync(player);
 			service.sendBlocked(player);
 			service.sendGallery(player);
