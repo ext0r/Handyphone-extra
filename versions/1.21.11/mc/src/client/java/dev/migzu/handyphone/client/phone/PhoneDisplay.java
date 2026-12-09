@@ -30,6 +30,10 @@ public final class PhoneDisplay {
 	public static final Identifier BACK_TEXTURE = HandyPhoneMc.id("dynamic/phone_back");
 	/** O quadro do clipe desenhado no vidro, por baixo do furo da tela (1.6, {@link PhoneOS.VideoSurface}). */
 	public static final Identifier VIDEO_TEXTURE = HandyPhoneMc.id("dynamic/phone_video");
+	/** Browser page (registered by the Fabric module when MCEF Modern is installed), drawn under the page hole ({@link PhoneOS#WEB_SURFACE}). */
+	public static final Identifier WEB_TEXTURE = HandyPhoneMc.id("dynamic/phone_web");
+	/** Render thread: the browser texture has a picture. Set by the Fabric module; without a browser, never. */
+	public static volatile java.util.function.BooleanSupplier webReady = () -> false;
 	/** Cursor de mão (Ajustes > Destaque e cursor > Cursor), desenhado uma vez pela mesma arte da figurinha ({@code CursorArt}). */
 	/** Cursor de mão em pixels (1.5): aberta e fechada (botão apertado), com filtro sem suavizar (pixel nítido). */
 	public static final Identifier CURSOR_HAND_TEXTURE = HandyPhoneMc.id("dynamic/phone_cursor_hand");
@@ -295,7 +299,8 @@ public final class PhoneDisplay {
 
 	/** Traseira do aparelho: cor lisa do corpo e o logo. As câmeras são geometria (ver PhoneMesh). */
 	private static void drawBack(Graphics2D g) {
-		g.setColor(new Color(0x4B4F5C));
+		// Frosted glass back in the frame's titanium tone, a touch lighter at the top.
+		g.setPaint(new java.awt.GradientPaint(0, 0, new Color(0xCCC8BE), 0, PhoneOS.FACE_H, new Color(0xBEBAB0)));
 		g.fill(new RoundRectangle2D.Float(0, 0, PhoneOS.FACE_W, PhoneOS.FACE_H, PhoneOS.FACE_R * 2, PhoneOS.FACE_R * 2));
 
 		g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_OFF);
@@ -304,10 +309,11 @@ public final class PhoneDisplay {
 		for (int row = 0; row < LOGO.length; row++) {
 			for (int col = 0; col < LOGO[row].length(); col++) {
 				int color = switch (LOGO[row].charAt(col)) {
-					case 'G' -> 0xB4B8C4;
-					case 'g' -> 0x9A9EAB;
-					case 'D' -> 0x7C808D;
-					case 'd' -> 0x6A6E7B;
+					// Tone on tone, like a glossy logo on frosted glass.
+					case 'G' -> 0xDAD6CC;
+					case 'g' -> 0xD2CEC4;
+					case 'D' -> 0xB2AEA4;
+					case 'd' -> 0xAAA69C;
 					default -> -1;
 				};
 				if (color >= 0) {

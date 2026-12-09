@@ -158,6 +158,74 @@ final class Ui {
 				g.fill(new Ellipse2D.Float(13.6f, 13.6f, 6.8f, 6.8f));
 			}
 			case "feed" -> feedGlyph(g, fg, hole);
+			case "facetime" -> {
+				g.fill(new RoundRectangle2D.Float(5, 10.5f, 17, 13, 5, 5));
+				Path2D p = new Path2D.Float();
+				p.moveTo(23, 15.5f);
+				p.lineTo(29.5f, 11);
+				p.lineTo(29.5f, 23);
+				p.lineTo(23, 18.5f);
+				p.closePath();
+				g.fill(p);
+			}
+			case "browser" -> {
+				// Compass: a ring and a needle (one half solid, one half the hole color).
+				g.setStroke(new BasicStroke(2.2f));
+				g.draw(new Ellipse2D.Float(6, 6, 22, 22));
+				Path2D north = new Path2D.Float();
+				north.moveTo(22.5f, 11.5f);
+				north.lineTo(15, 15);
+				north.lineTo(19, 19);
+				north.closePath();
+				g.fill(north);
+				Path2D south = new Path2D.Float();
+				south.moveTo(11.5f, 22.5f);
+				south.lineTo(15, 15);
+				south.lineTo(19, 19);
+				south.closePath();
+				g.draw(south);
+			}
+			case "shorts" -> {
+				// A tilted rounded tab with a play triangle cut out (hole color).
+				java.awt.geom.AffineTransform t = g.getTransform();
+				g.rotate(Math.toRadians(-28), 17, 17);
+				g.fill(new RoundRectangle2D.Float(10.5f, 5, 13, 24, 9, 9));
+				g.setTransform(t);
+				g.setColor(hole);
+				Path2D play = new Path2D.Float();
+				play.moveTo(14.5f, 12.5f);
+				play.lineTo(21.5f, 17);
+				play.lineTo(14.5f, 21.5f);
+				play.closePath();
+				g.fill(play);
+				g.setColor(fg);
+			}
+			case "music" -> {
+				// Two beamed notes.
+				g.fill(new RoundRectangle2D.Float(12, 9, 2.6f, 15, 1.5f, 1.5f));
+				g.fill(new RoundRectangle2D.Float(23, 7, 2.6f, 15, 1.5f, 1.5f));
+				Path2D beam = new Path2D.Float();
+				beam.moveTo(12, 9);
+				beam.lineTo(25.6f, 6);
+				beam.lineTo(25.6f, 10);
+				beam.lineTo(12, 13);
+				beam.closePath();
+				g.fill(beam);
+				g.fill(new java.awt.geom.Ellipse2D.Float(6.5f, 21, 8, 6.5f));
+				g.fill(new java.awt.geom.Ellipse2D.Float(17.5f, 19, 8, 6.5f));
+			}
+			case "tiktok" -> {
+				// A music note: stem, flag and round head.
+				g.fill(new RoundRectangle2D.Float(17, 6, 3.6f, 19, 2, 2));
+				g.fill(new Ellipse2D.Float(9, 19.5f, 10.5f, 9));
+				Path2D flag = new Path2D.Float();
+				flag.moveTo(19, 6);
+				flag.curveTo(20, 10, 23.5f, 12, 27, 12);
+				flag.lineTo(27, 16);
+				flag.curveTo(23.5f, 16, 21, 14.5f, 19, 12.5f);
+				flag.closePath();
+				g.fill(flag);
+			}
 			default -> {
 				g.fill(new Ellipse2D.Float(15, 7.5f, 4.4f, 4.4f));
 				g.fill(new RoundRectangle2D.Float(15, 14, 4.4f, 13, 3, 3));

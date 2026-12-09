@@ -54,6 +54,7 @@ dependencies {
 	compileOnly "xyz.jpenilla:squaremap-api:${project.squaremap_api_version}"
 	// Som dos clipes (1.6): quem leva este módulo embute o Concentus (o neoforge1.21.11 por jar-in-jar).
 	compileOnly "io.github.jaredmdobson:concentus:${project.concentus_version}"
+	compileOnly "javazoom:jlayer:${project.jlayer_version}"
 }
 
 tasks.withType(JavaCompile).configureEach {

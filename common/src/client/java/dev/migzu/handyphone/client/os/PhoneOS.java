@@ -37,7 +37,8 @@ public final class PhoneOS {
 	public static final int FACE_W = 192;
 	public static final int FACE_H = 402;
 	/** Raio dos cantos da face; pequeno, pois o corpo é um bloco com os cantos só suavizados. */
-	public static final float FACE_R = 7f;
+	/** Corner radius of the device face: the Modern screen's 25 plus its 5 bezel, so the glass and the body corners are concentric. */
+	public static final float FACE_R = 30f;
 
 	/** Formato da hora (barra de status e tela de bloqueio): vem do idioma, para quem quiser 12 h. */
 	static DateTimeFormatter timeFormat() {
@@ -64,6 +65,11 @@ public final class PhoneOS {
 
 	/** Todos os apps, na ordem da tela inicial; o scroll.in só aparece quando o servidor diz que ele existe ({@link #applyFeedInfo}). */
 	private static final List<App> ALL_APPS = List.of(
+		new App("facetime", "handyphone.app.facetime", new Color(0x5DF58A), new Color(0x0FB33C), false),
+		new App("browser", "handyphone.app.browser", new Color(0x7CC4FF), new Color(0x1567E0), false),
+		new App("shorts", "handyphone.app.shorts", new Color(0xFF5A4E), new Color(0xD3150B), false),
+		new App("tiktok", "handyphone.app.tiktok", new Color(0x2B2B33), new Color(0x050507), false),
+		new App("music", "handyphone.app.music", new Color(0xFF6E8A), new Color(0xFA2D55), false),
 		new App("map", "handyphone.app.map", new Color(0x4FC3F7), new Color(0x1976D2), false),
 		new App("contacts", "handyphone.app.contacts", new Color(0xFFB74D), new Color(0xF4511E), false),
 		new App("settings", "handyphone.app.settings", new Color(0xB0BEC5), new Color(0x546E7A), false),
@@ -99,9 +105,12 @@ public final class PhoneOS {
 	private boolean pressedWelcome;
 	private long pressedCallId;
 	/** Apps que já têm conteúdo de verdade; os outros mostram "Em breve". */
-	private final Map<String, AppContent> contents = Map.of(
-		"settings", new SettingsApp(), "messages", messages, "contacts", contacts, "camera", new CameraApp(), "gallery", gallery, "map", map,
-		"phone", phone, "about", new AboutApp(), "feed", feed
+	private final Map<String, AppContent> contents = Map.ofEntries(
+		Map.entry("settings", new SettingsApp()), Map.entry("messages", messages), Map.entry("contacts", contacts),
+		Map.entry("camera", new CameraApp()), Map.entry("gallery", gallery), Map.entry("map", map), Map.entry("phone", phone),
+		Map.entry("about", new AboutApp()), Map.entry("feed", feed), Map.entry("facetime", new PhoneApp(true)),
+		Map.entry("browser", new BrowserApp(BrowserApp.HOME)), Map.entry("shorts", new BrowserApp("https://m.youtube.com/shorts")),
+		Map.entry("tiktok", new BrowserApp("https://www.tiktok.com/foryou")), Map.entry("music", new MusicApp())
 	);
 
 	/** Reduzir e comprimir imagem custa CPU: nunca na thread de desenho nem na do jogo. */
@@ -122,7 +131,7 @@ public final class PhoneOS {
 	final List<Theme> themes = List.of(new RetroTheme(), new AeroTheme(), new FlatTheme(), new ModernTheme());
 	/** Tema de quem nunca escolheu um: o Minimalista (decisão do Migzu, 2026-11-19; antes era o Clássico). */
 	Theme theme = themes.get(2);
-	static final String DEFAULT_THEME = "flat";
+	static final String DEFAULT_THEME = "modern";
 	private Consumer<String> themeListener = id -> { };
 	private Runnable settingsListener = () -> { };
 	private Consumer<PhoneSound> soundListener = s -> { };
@@ -170,7 +179,285 @@ public final class PhoneOS {
 
 	/** A câmera frontal (selfie) está em uso: o jogo põe a vista na frente do jogador. Só com o app Câmera aberto. */
 	public boolean cameraSelfie() {
-		return cameraSelfie && "camera".equals(openAppId());
+		return cameraSelfie && "camera".equals(openAppId()) || faceTimeLive() && data.call.selfie;
+	}
+
+	// ------------------------------------------------------------------ FaceTime
+
+	/** Smallest gap between two frames this phone sends (the server has its own cap). */
+	private static final double VIDEO_INTERVAL = 1.0 / 24;
+	/** A person's picture is dropped when no frame came for this long (they left, lagged or turned the camera off). */
+	private static final long VIDEO_STALE_MS = 2500;
+	private static final int VIDEO_W = 480, VIDEO_H = 360;
+	private double lastVideoSent = -1;
+	private final java.util.concurrent.atomic.AtomicBoolean videoEncoding = new java.util.concurrent.atomic.AtomicBoolean();
+	private static final java.util.concurrent.ExecutorService VIDEO_ENCODER = java.util.concurrent.Executors.newSingleThreadExecutor(r -> {
+		Thread t = new Thread(r, "HandyPhone-FaceTime");
+		t.setDaemon(true);
+		return t;
+	});
+
+	/** This phone is sending its camera now: answered call, camera on, phone out and the call screen in view. */
+	boolean faceTimeLive() {
+		return data.videoAvailable && data.call.video && data.call.state == PhoneData.CALL_ACTIVE && callScreenVisible();
+	}
+
+	// ------------------------------------------------------------------ explored map and music sharing
+
+	private ExploredMap explored;
+
+	/** The game layer's own map (null = this platform has none). */
+	public void setExploredMap(ExploredMap map) {
+		explored = map;
+	}
+
+	/** Optional features the server allows (ExtrasInfo). */
+	public void applyExtrasInfo(boolean exploredMap, boolean musicNearby) {
+		if (data.map.exploredAllowed != exploredMap) {
+			data.map.exploredAllowed = exploredMap;
+			data.tiles.reset(data.tiles.epoch());
+		}
+		data.musicNearbyAllowed = musicNearby;
+		dirty = true;
+	}
+
+	/** The map shows the phone's own explored map: the server has no squaremap and allows it. */
+	boolean mapExplored() {
+		return explored != null && data.map.received && !data.map.installed && data.map.exploredAllowed;
+	}
+
+	/** Where the Map app gets its tiles. The explored map answers at once, on this thread (the caller holds the lock). */
+	TileSource tileSource() {
+		if (!mapExplored()) {
+			return backend;
+		}
+		ExploredMap map = explored;
+		return (epoch, zoom, x, z, have) -> {
+			long stamp = map.stamp(zoom, x, z);
+			if (have != 0 && stamp == have) {
+				applyTileUnchanged(epoch, zoom, x, z);
+				return;
+			}
+			BufferedImage image = map.tile(zoom, x, z);
+			if (image == null) {
+				applyTileFailed(epoch, zoom, x, z, false);
+			} else {
+				applyTile(epoch, zoom, x, z, image, stamp);
+			}
+		};
+	}
+
+	/** The MP3 player (Music app). Its thread only marks the screen dirty. */
+	public final MusicPlayer music = new MusicPlayer(() -> {
+		synchronized (this) {
+			dirty = true;
+		}
+	});
+	/** Music: let people nearby hear it (switch in the Music app; only when the server allows). */
+	boolean musicNearbyOn = true;
+
+	/** Where the music folder is, and how to show it on this computer. */
+	public void setMusicFolder(java.nio.file.Path folder, Runnable open) {
+		music.setFolder(folder);
+		openMusicFolder = open == null ? () -> {
+		} : open;
+	}
+
+	Runnable openMusicFolder = () -> {
+	};
+
+	/** The music was playing when a call started: it comes back when the call ends. */
+	private boolean musicPausedForCall;
+
+	/** Each step: music pauses while a call rings or goes on, and where it goes besides this computer. */
+	private void stepMusic() {
+		int state = data.call.state;
+		boolean inCall = state == PhoneData.CALL_OUTGOING || state == PhoneData.CALL_INCOMING || state == PhoneData.CALL_ACTIVE;
+		if (inCall && music.playing()) {
+			music.setPlaying(false);
+			musicPausedForCall = true;
+		} else if (!inCall && musicPausedForCall) {
+			musicPausedForCall = false;
+			music.setPlaying(true);
+		}
+		PhoneBackend out = backend;
+		music.setNearby(data.musicNearbyAllowed && musicNearbyOn ? out::musicAudio : null);
+	}
+
+	/** The server said whether it relays video. */
+	public void applyVideoInfo(boolean enabled) {
+		data.videoAvailable = enabled;
+		dirty = true;
+	}
+
+	/** A frame from {@code number} (already decoded off the lock), or null = that person turned the camera off. */
+	public void applyVideoFrame(String number, BufferedImage frame) {
+		PhoneData.Call call = data.call;
+		if (call.state != PhoneData.CALL_ACTIVE) {
+			return;
+		}
+		if (frame == null) {
+			call.frames.remove(number);
+			call.frameAt.remove(number);
+		} else {
+			call.frames.put(number, frame);
+			call.frameAt.put(number, PhoneClock.millis());
+		}
+		dirty = true;
+	}
+
+	/** The newest live frame of someone else in the call, or null. */
+	BufferedImage remoteVideo() {
+		PhoneData.Call call = data.call;
+		long now = PhoneClock.millis();
+		for (Map.Entry<String, BufferedImage> e : call.frames.entrySet()) {
+			Long at = call.frameAt.get(e.getKey());
+			if (at != null && now - at < VIDEO_STALE_MS) {
+				return e.getValue();
+			}
+		}
+		return null;
+	}
+
+	/** Who the remote picture belongs to (for the name over it), or "". */
+	String remoteVideoNumber() {
+		PhoneData.Call call = data.call;
+		long now = PhoneClock.millis();
+		for (Map.Entry<String, Long> e : call.frameAt.entrySet()) {
+			if (now - e.getValue() < VIDEO_STALE_MS) {
+				return e.getKey();
+			}
+		}
+		return "";
+	}
+
+	/** This phone's own camera picture, for the small window in the corner. */
+	BufferedImage ownVideo() {
+		return faceTimeLive() ? camera.preview() : null;
+	}
+
+	/** Starts a FaceTime call: a normal call that turns the camera on once it is answered. */
+	void startVideoCall(String number) {
+		if (!data.videoAvailable) {
+			phoneNotice(Lang.t("handyphone.facetime.unavailable"));
+			return;
+		}
+		if (!checkCanCall()) {
+			return;
+		}
+		if (number.isEmpty()) {
+			phoneNotice(Lang.t("handyphone.call.enter_number"));
+			return;
+		}
+		data.call.video = true;
+		backend.callStart(number);
+	}
+
+	void toggleCallVideo() {
+		PhoneData.Call call = data.call;
+		if (call.state != PhoneData.CALL_ACTIVE || !data.videoAvailable) {
+			return;
+		}
+		call.video = !call.video;
+		if (!call.video) {
+			backend.callVideo(call.id, new byte[0]);
+		}
+		dirty = true;
+	}
+
+	void flipCallCamera() {
+		data.call.selfie = !data.call.selfie;
+		dirty = true;
+	}
+
+	/** Each step: if the camera is on, hands the newest preview frame to the encoder thread (never encodes under the lock). */
+	private void stepFaceTime() {
+		if (!faceTimeLive()) {
+			return;
+		}
+		BufferedImage frame = camera.preview();
+		if (frame == null || time - lastVideoSent < VIDEO_INTERVAL || !videoEncoding.compareAndSet(false, true)) {
+			return;
+		}
+		lastVideoSent = time;
+		long id = data.call.id;
+		PhoneBackend out = backend;
+		VIDEO_ENCODER.execute(() -> {
+			try {
+				byte[] jpeg = encodeVideoFrame(frame);
+				if (jpeg != null) {
+					out.callVideo(id, jpeg);
+				}
+			} finally {
+				videoEncoding.set(false);
+			}
+		});
+	}
+
+	/** Scales a camera frame to the call size and compresses it under {@link dev.migzu.handyphone.net.PhonePayloads#MAX_VIDEO_FRAME}. */
+	static byte[] encodeVideoFrame(BufferedImage frame) {
+		// Full size at good quality first; a busy frame that still does not fit drops quality, then resolution (never skipped).
+		for (float scale : new float[] {1f, 0.75f, 0.5f}) {
+			int w = Math.round(VIDEO_W * scale), h = Math.round(VIDEO_H * scale);
+			BufferedImage small = new BufferedImage(w, h, BufferedImage.TYPE_INT_RGB);
+			Graphics2D g = small.createGraphics();
+			g.setRenderingHint(java.awt.RenderingHints.KEY_INTERPOLATION, java.awt.RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+			g.setRenderingHint(java.awt.RenderingHints.KEY_RENDERING, java.awt.RenderingHints.VALUE_RENDER_QUALITY);
+			g.drawImage(frame, 0, 0, w, h, null);
+			g.dispose();
+			for (float quality : new float[] {0.88f, 0.78f, 0.65f, 0.5f}) {
+				byte[] jpeg = jpeg(small, quality);
+				if (jpeg != null && jpeg.length <= dev.migzu.handyphone.net.PhonePayloads.MAX_VIDEO_FRAME) {
+					return jpeg;
+				}
+			}
+		}
+		return null;
+	}
+
+	private static byte[] jpeg(BufferedImage image, float quality) {
+		javax.imageio.ImageWriter writer = javax.imageio.ImageIO.getImageWritersByFormatName("jpeg").next();
+		java.io.ByteArrayOutputStream bytes = new java.io.ByteArrayOutputStream();
+		try (javax.imageio.stream.ImageOutputStream out = javax.imageio.ImageIO.createImageOutputStream(bytes)) {
+			javax.imageio.ImageWriteParam param = writer.getDefaultWriteParam();
+			param.setCompressionMode(javax.imageio.ImageWriteParam.MODE_EXPLICIT);
+			param.setCompressionQuality(quality);
+			writer.setOutput(out);
+			writer.write(null, new javax.imageio.IIOImage(image, null, null), param);
+		} catch (java.io.IOException e) {
+			return null;
+		} finally {
+			writer.dispose();
+		}
+		return bytes.toByteArray();
+	}
+
+	/**
+	 * Decodes a received frame, or null if it is not a small JPEG. Checks the size in the header before decoding, so a hostile frame
+	 * cannot make the client allocate a huge image. Call off the lock.
+	 */
+	public static BufferedImage decodeVideoFrame(byte[] jpeg) {
+		if (jpeg.length == 0 || jpeg.length > dev.migzu.handyphone.net.PhonePayloads.MAX_VIDEO_FRAME) {
+			return null;
+		}
+		try (javax.imageio.stream.ImageInputStream in = javax.imageio.ImageIO.createImageInputStream(new java.io.ByteArrayInputStream(jpeg))) {
+			java.util.Iterator<javax.imageio.ImageReader> readers = javax.imageio.ImageIO.getImageReadersByFormatName("jpeg");
+			if (!readers.hasNext()) {
+				return null;
+			}
+			javax.imageio.ImageReader reader = readers.next();
+			try {
+				reader.setInput(in, true, true);
+				if (reader.getWidth(0) > 640 || reader.getHeight(0) > 480) {
+					return null;
+				}
+				return reader.read(0);
+			} finally {
+				reader.dispose();
+			}
+		} catch (java.io.IOException | RuntimeException e) {
+			return null;
+		}
 	}
 
 	/** 0 = tela de bloqueio, 1 = desbloqueado. */
@@ -491,6 +778,12 @@ public final class PhoneOS {
 	}
 
 	/** Id do app aberto, ou null na tela inicial. */
+	/** A browser app (Browser, Shorts, TikTok) is on screen: the shared page must stay alive. */
+	public boolean webAppOpen() {
+		String id = openAppId();
+		return id != null && contents.get(id) instanceof BrowserApp;
+	}
+
 	public String openAppId() {
 		return isAppOpen() ? apps.get(openApp).id() : null;
 	}
@@ -1080,9 +1373,13 @@ public final class PhoneOS {
 			banner.target = 0;
 		}
 		// O visor só captura enquanto o app Câmera está à vista; um quadro novo pede redesenho.
-		boolean wantPreview = awake && "camera".equals(openAppId());
+		boolean wantPreview = awake && "camera".equals(openAppId()) || faceTimeLive();
 		if (wantPreview != previewWanted) {
 			previewWanted = wantPreview;
+			if (wantPreview && faceTimeLive()) {
+				// FaceTime frames are 4:3; the Camera app's Video mode may have left the preview at 16:9 (the Camera resets it on open).
+				camera.setPreviewVideo(false);
+			}
 			camera.setPreviewActive(wantPreview);
 			lastPreview = null;
 			dirty = true;
@@ -1097,6 +1394,8 @@ public final class PhoneOS {
 		if (time - flashAt < SHOT_ANIMATION + 0.05) {
 			dirty = true;
 		}
+		stepFaceTime();
+		stepMusic();
 		publishBadges();
 		stepCountdown();
 		stepRecording();
@@ -1227,6 +1526,11 @@ public final class PhoneOS {
 		publishHud();
 		data.callInfoReceived = false;
 		data.callsAvailable = false;
+		data.videoAvailable = false;
+		data.musicNearbyAllowed = false;
+		music.stop();
+		musicPausedForCall = false;
+		data.map.exploredAllowed = false;
 		data.call.clear();
 		data.callLog.clear();
 		publishCall();
@@ -1806,6 +2110,49 @@ public final class PhoneOS {
 
 	public void setCamera(PhoneCamera camera) {
 		this.camera = camera;
+	}
+
+	// ------------------------------------------------------------------ Browser
+
+	/** {@link VideoSurface#clipId()} of the web page hole: the game draws the browser texture there instead of a clip frame. */
+	public static final long WEB_SURFACE = Long.MIN_VALUE;
+	private PhoneWeb web = PhoneWeb.NONE;
+
+	public void setWeb(PhoneWeb web) {
+		this.web = web;
+	}
+
+	PhoneWeb web() {
+		return web;
+	}
+
+	/** Pixels of the screen image per face point (page pixels = points times this). */
+	float renderScale() {
+		return renderScale;
+	}
+
+	/**
+	 * Opens the web page hole at {x, y, w, h} (same rules as {@link #videoHole}). Returns false when the page has to be drawn in the
+	 * image instead (no glass, mid-animation, or another hole already open), and the caller shows a placeholder.
+	 */
+	boolean webHole(Graphics2D g, float x, float y, float w, float h) {
+		if (!videoOnGlass || videoSurface != null) {
+			return false;
+		}
+		java.awt.geom.AffineTransform t = g.getTransform();
+		if (t.getShearX() != 0 || t.getShearY() != 0 || Math.abs(t.getScaleX() - renderScale) > 1e-4 || Math.abs(t.getScaleY() - renderScale) > 1e-4) {
+			return false;
+		}
+		if (!(g.getComposite() instanceof AlphaComposite ac) || ac.getRule() != AlphaComposite.SRC_OVER || ac.getAlpha() < 1f) {
+			return false;
+		}
+		Composite old = g.getComposite();
+		g.setComposite(AlphaComposite.Clear);
+		g.fill(new Rectangle2D.Float(x, y, w, h));
+		g.setComposite(old);
+		float fx = x + (float) (t.getTranslateX() / renderScale), fy = y + (float) (t.getTranslateY() / renderScale);
+		videoSurface = new VideoSurface(WEB_SURFACE, fx, fy, w, h, 0, 0, 1, 1, () -> null);
+		return true;
 	}
 
 	/** Último quadro do visor, ou null. */
@@ -3863,6 +4210,10 @@ public final class PhoneOS {
 			call.voice = voice;
 			call.parts = List.copyOf(parts);
 			call.minimized = keepMinimized;
+			if (state == PhoneData.CALL_INCOMING) {
+				// FaceTime: an incoming call always starts with this phone's camera off; the player turns it on.
+				call.video = false;
+			}
 			if (state == PhoneData.CALL_ACTIVE) {
 				// Só ao atender: um retrato novo da mesma ligação (mudo, voz) não pode fazer o cronômetro recuar até 1 s.
 				if (previous != PhoneData.CALL_ACTIVE || call.answeredLocalMs == 0 || previousId != id) {
@@ -4017,9 +4368,15 @@ public final class PhoneOS {
 
 	/** Chama um grupo (ou entra na chamada dele) a partir do cabeçalho da conversa. */
 	void callGroup(long conversation) {
+		callGroup(conversation, false);
+	}
+
+	/** {@code video}: FaceTime, the camera turns on once the call is answered. */
+	void callGroup(long conversation, boolean video) {
 		if (!checkCanCall()) {
 			return;
 		}
+		data.call.video = video && data.videoAvailable;
 		backend.callGroup(conversation);
 	}
 
@@ -4053,6 +4410,7 @@ public final class PhoneOS {
 			phoneNotice(Lang.t("handyphone.call.enter_number"));
 			return;
 		}
+		data.call.video = false;
 		backend.callStart(number);
 	}
 

@@ -84,6 +84,11 @@ public final class PhoneData {
 	public boolean callInfoReceived;
 	/** Ligações existem neste servidor (ligadas na configuração e com o Simple Voice Chat no ar). */
 	public boolean callsAvailable;
+	/** FaceTime: the server relays video in calls. */
+	public boolean videoAvailable;
+	/** Music: the server relays what nearby players listen to. */
+	/** Music: the server lets people nearby hear the phone's music (Simple Voice Chat running and allowed). */
+	public boolean musicNearbyAllowed;
 	/** A voz atravessa dimensões neste servidor. */
 	public boolean callsCrossDimension = true;
 	/** A ligação do jogador agora (estado {@link #CALL_NONE} se não há). */
@@ -128,6 +133,8 @@ public final class PhoneData {
 		public boolean liveEnabled = true;
 		public boolean messagesEnabled = true;
 		public int maxPlaces = 32;
+		/** The server lets the phone draw its own explored map when it has no squaremap. */
+		public boolean exploredAllowed;
 	}
 
 	/** Uma pessoa na ligação; a voz já vem resolvida pelo servidor. */
@@ -152,6 +159,13 @@ public final class PhoneData {
 		public boolean minimized;
 		/** Instante (relógio local, ms) em que a tela de "encerrada" some sozinha. */
 		public long endedUntilMs;
+		/** FaceTime: this player's camera is on in the call. */
+		public boolean video;
+		/** FaceTime: front camera (the game view turns to face the player) instead of the back one. */
+		public boolean selfie = true;
+		/** FaceTime: the newest frame from each person (by number) and when it arrived (local ms). */
+		public final Map<String, java.awt.image.BufferedImage> frames = new LinkedHashMap<>();
+		public final Map<String, Long> frameAt = new LinkedHashMap<>();
 
 		public void clear() {
 			id = 0;
@@ -165,6 +179,10 @@ public final class PhoneData {
 			endedSeconds = 0;
 			minimized = false;
 			endedUntilMs = 0;
+			video = false;
+			selfie = true;
+			frames.clear();
+			frameAt.clear();
 		}
 
 		/** Os números das outras pessoas da ligação. */

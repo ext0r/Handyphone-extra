@@ -1551,6 +1551,139 @@ public final class PhonePayloads {
 		}
 	}
 
+	/**
+	 * FaceTime frames are JPEGs of up to {@link #MAX_VIDEO_FRAME} bytes, sent in up to {@link #MAX_VIDEO_PARTS} parts of at most
+	 * {@link #VIDEO_CHUNK} bytes: a packet from the client to the server must stay under ~32 KB.
+	 */
+	public static final int VIDEO_CHUNK = 28 * 1024, MAX_VIDEO_PARTS = 4, MAX_VIDEO_FRAME = VIDEO_CHUNK * MAX_VIDEO_PARTS;
+
+
+	/** FaceTime: the server allows video in calls (sent on join, after CallInfo). */
+	public record VideoInfo(boolean enabled) implements Payload {
+		public static final PacketType<VideoInfo> TYPE = PacketType.of("video_info", VideoInfo::new);
+
+		private VideoInfo(PhoneBuf buf) {
+			this(buf.readBoolean());
+		}
+
+		@Override
+		public void write(PhoneBuf buf) {
+			buf.writeBoolean(enabled);
+		}
+
+		@Override
+		public PacketType<VideoInfo> type() {
+			return TYPE;
+		}
+	}
+
+	/** FaceTime, client to server: part {@code part} of {@code parts} of frame {@code seq} for the call {@code id}. Relayed, never stored. */
+	public record CallVideo(long id, int seq, int part, int parts, byte[] data) implements Payload {
+		public static final PacketType<CallVideo> TYPE = PacketType.of("call_video", CallVideo::new);
+
+		private CallVideo(PhoneBuf buf) {
+			this(buf.readVarLong(), buf.readVarInt(), buf.readVarInt(), buf.readVarInt(), buf.readByteArray(VIDEO_CHUNK));
+		}
+
+		@Override
+		public void write(PhoneBuf buf) {
+			buf.writeVarLong(id);
+			buf.writeVarInt(seq);
+			buf.writeVarInt(part);
+			buf.writeVarInt(parts);
+			buf.writeByteArray(data);
+		}
+
+		@Override
+		public PacketType<CallVideo> type() {
+			return TYPE;
+		}
+	}
+
+	/** FaceTime, server to client: a part of a frame from {@code number}; one empty part (parts = 1) means that person turned the camera off. */
+	public record CallVideoFrame(String number, int seq, int part, int parts, byte[] data) implements Payload {
+		public static final PacketType<CallVideoFrame> TYPE = PacketType.of("call_video_frame", CallVideoFrame::new);
+
+		private CallVideoFrame(PhoneBuf buf) {
+			this(buf.readUtf(MAX_NUMBER), buf.readVarInt(), buf.readVarInt(), buf.readVarInt(), buf.readByteArray(VIDEO_CHUNK));
+		}
+
+		@Override
+		public void write(PhoneBuf buf) {
+			buf.writeUtf(number, MAX_NUMBER);
+			buf.writeVarInt(seq);
+			buf.writeVarInt(part);
+			buf.writeVarInt(parts);
+			buf.writeByteArray(data);
+		}
+
+		@Override
+		public PacketType<CallVideoFrame> type() {
+			return TYPE;
+		}
+	}
+
+	/** Opus frames in one Music packet (20 ms each: 100 ms of audio), and the largest Opus frame. */
+	public static final int MAX_MUSIC_FRAMES = 5, MAX_OPUS_FRAME = 1275;
+
+	/**
+	 * Server to client: optional features this server allows. {@code exploredMap}: the phone may draw its own map from the chunks the game
+	 * already loaded, when the server has no squaremap. {@code musicNearby}: music from the phone's MP3 player may be heard by nearby
+	 * players (Simple Voice Chat is running and the server allows it).
+	 */
+	public record ExtrasInfo(boolean exploredMap, boolean musicNearby) implements Payload {
+		public static final PacketType<ExtrasInfo> TYPE = PacketType.of("extras_info", ExtrasInfo::new);
+
+		private ExtrasInfo(PhoneBuf buf) {
+			this(buf.readBoolean(), buf.readBoolean());
+		}
+
+		@Override
+		public void write(PhoneBuf buf) {
+			buf.writeBoolean(exploredMap);
+			buf.writeBoolean(musicNearby);
+		}
+
+		@Override
+		public PacketType<ExtrasInfo> type() {
+			return TYPE;
+		}
+	}
+
+	/** Music, client to server: the next 20 ms Opus frames (48 kHz mono, already quiet) of the song this player plays for people nearby. */
+	public record MusicAudio(byte[][] frames) implements Payload {
+		public static final PacketType<MusicAudio> TYPE = PacketType.of("music_audio", MusicAudio::new);
+
+		private MusicAudio(PhoneBuf buf) {
+			this(readFrames(buf));
+		}
+
+		private static byte[][] readFrames(PhoneBuf buf) {
+			int n = buf.readVarInt();
+			if (n < 1 || n > MAX_MUSIC_FRAMES) {
+				throw new IllegalArgumentException("bad music frame count " + n);
+			}
+			byte[][] frames = new byte[n][];
+			for (int i = 0; i < n; i++) {
+				frames[i] = buf.readByteArray(MAX_OPUS_FRAME);
+			}
+			return frames;
+		}
+
+		@Override
+		public void write(PhoneBuf buf) {
+			buf.writeVarInt(frames.length);
+			for (byte[] f : frames) {
+				buf.writeByteArray(f);
+			}
+		}
+
+		@Override
+		public PacketType<MusicAudio> type() {
+			return TYPE;
+		}
+	}
+
 	private static ConversationEntry readConversation(PhoneBuf b) {
 		return new ConversationEntry(
 			b.readVarLong(), b.readBoolean(), b.readUtf(MAX_NAME), readList(b, m -> m.readUtf(MAX_NUMBER)),
@@ -2291,7 +2424,10 @@ public final class PhonePayloads {
 		ClipGallery.TYPE,
 		ClipData.TYPE,
 		ClipMeta.TYPE,
-		ConvLastClips.TYPE
+		ConvLastClips.TYPE,
+		VideoInfo.TYPE,
+		CallVideoFrame.TYPE,
+		ExtrasInfo.TYPE
 	);
 
 	/** Pacotes do celular para o servidor, na ordem em que a plataforma os registra. */
@@ -2345,7 +2481,9 @@ public final class PhonePayloads {
 		AvatarGet.TYPE,
 		AvatarEligibleGet.TYPE,
 		ClipUploadBegin.TYPE,
-		ClipGet.TYPE
+		ClipGet.TYPE,
+		CallVideo.TYPE,
+		MusicAudio.TYPE
 	);
 
 	/** Um pacote do celular: sabe o próprio tipo e se escreve no formato do jogo. */

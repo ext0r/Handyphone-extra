@@ -71,7 +71,7 @@ final class TileCache {
 	}
 
 	/** O tile, ou null enquanto não chegou (o pedido é feito sozinho). Um tile antigo continua sendo devolvido enquanto é reconferido. */
-	BufferedImage get(Key key, PhoneBackend backend, double now) {
+	BufferedImage get(Key key, TileSource backend, double now) {
 		Cached entry = images.get(key);
 		if (entry != null) {
 			if (now - entry.checkedAt() >= REFRESH) {
@@ -87,7 +87,7 @@ final class TileCache {
 		return null;
 	}
 
-	private void request(Key key, PhoneBackend backend, double now, long have) {
+	private void request(Key key, TileSource backend, double now, long have) {
 		Double asked = pending.get(key);
 		if (asked != null && now - asked < REQUEST_TIMEOUT) {
 			return;

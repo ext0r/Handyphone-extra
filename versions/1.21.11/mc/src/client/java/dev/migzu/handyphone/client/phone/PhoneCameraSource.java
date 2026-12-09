@@ -39,10 +39,10 @@ import net.minecraft.client.renderer.RenderPipelines;
 public final class PhoneCameraSource implements PhoneCamera {
 	public static final PhoneCameraSource INSTANCE = new PhoneCameraSource();
 
-	/** Intervalo entre quadros do visor (cerca de 6 por segundo). */
-	private static final long PREVIEW_INTERVAL_NANOS = 160_000_000L;
+	/** Intervalo entre quadros do visor (24 por segundo, a taxa do FaceTime). */
+	private static final long PREVIEW_INTERVAL_NANOS = 1_000_000_000L / 24;
 	/** Tamanho máximo da textura reduzida do visor. */
-	private static final int PREVIEW_MAX_W = 320, PREVIEW_MAX_H = 240;
+	private static final int PREVIEW_MAX_W = 480, PREVIEW_MAX_H = 360;
 	/** Quanto esperar por uma captura antes de desistir. */
 	private static final long SHOT_TIMEOUT_NANOS = 3_000_000_000L;
 

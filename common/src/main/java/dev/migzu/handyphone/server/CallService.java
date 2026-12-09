@@ -431,6 +431,66 @@ public final class CallService {
 		changed(call);
 	}
 
+	// ------------------------------------------------------------------ FaceTime (video in a call)
+
+	/** When each player last had a frame relayed (ms), for the per-second cap. */
+	private final Map<UUID, Long> lastVideo = new HashMap<>();
+	/** The frame each player is sending now: {seq, parts, bitmask of parts already relayed} (each part goes out once). */
+	private final Map<UUID, int[]> videoFrame = new HashMap<>();
+
+	/**
+	 * A camera frame from {@code who}: relayed as-is to everyone else in the same answered call, never stored. An empty frame means
+	 * "camera off". Dropped silently when video is off on this server, the call is too big, the sender is over the fps cap, or the
+	 * bytes are not a JPEG (clients decode it; the server never does).
+	 */
+	void video(UUID who, long id, int seq, int part, int parts, byte[] data) {
+		PhoneConfig config = PhoneService.config();
+		if (!config.videoCallsEnabled || !available() || parts < 1 || parts > PhonePayloads.MAX_VIDEO_PARTS || part < 0 || part >= parts) {
+			return;
+		}
+		Call call = byPlayer.get(who);
+		if (call == null || call.id != id || !call.active) {
+			return;
+		}
+		Participant me = call.parts.get(who);
+		if (me == null || me.status != Status.IN_CALL) {
+			return;
+		}
+		if (part == 0) {
+			boolean off = parts == 1 && data.length == 0;
+			if (!off && (data.length < 3 || (data[0] & 0xFF) != 0xFF || (data[1] & 0xFF) != 0xD8 || (data[2] & 0xFF) != 0xFF)) {
+				return;
+			}
+			if (!off && inCallCount(call) > config.maxVideoParticipants) {
+				return;
+			}
+			long now = now();
+			Long last = lastVideo.get(who);
+			// "Camera off" frames count too: otherwise a modified client could flood the call with empty frames.
+			if (last != null && now - last < 1000L / config.maxVideoFps) {
+				videoFrame.remove(who);
+				return;
+			}
+			lastVideo.put(who, now);
+			videoFrame.put(who, new int[] {seq, parts, 1});
+		} else {
+			// Later parts only of the frame whose first part was accepted, each once, and never empty.
+			int[] accepted = videoFrame.get(who);
+			if (accepted == null || accepted[0] != seq || accepted[1] != parts || data.length == 0 || (accepted[2] & (1 << part)) != 0) {
+				return;
+			}
+			accepted[2] |= 1 << part;
+		}
+		PhonePayloads.CallVideoFrame frame = new PhonePayloads.CallVideoFrame(owner.numberOf(who), seq, part, parts, data);
+		for (Map.Entry<UUID, Participant> e : call.parts.entrySet()) {
+			UUID other = e.getKey();
+			if (other.equals(who) || e.getValue().status != Status.IN_CALL || owner.isBlocked(other, who) || owner.isBlocked(who, other)) {
+				continue;
+			}
+			deliver(other, frame);
+		}
+	}
+
 	// ------------------------------------------------------------------ o que acontece com a ligação (sem pedido do jogador)
 
 	/** O jogador saiu do jogo. Quem ligava ou falava sai da ligação; quem estava tocando vira "toque falso" (quem liga não descobre). */
@@ -438,6 +498,8 @@ public final class CallService {
 		// As tentativas de ligar NÃO são esquecidas aqui: sair e voltar não pode zerar o limite (o prune() limpa quem já passou da janela).
 		leaveSilently(who);
 		fakePeers.remove(who);
+		lastVideo.remove(who);
+		videoFrame.remove(who);
 	}
 
 	/** Tira a conta da ligação sem avisá-la (ela saiu do jogo ou foi apagada). */
@@ -963,6 +1025,7 @@ public final class CallService {
 
 	private void sendInfo(PhonePlayer player) {
 		PhoneService.send(player, new PhonePayloads.CallInfo(available(), PhoneService.config().crossDimensionCalls));
+		PhoneService.send(player, new PhonePayloads.VideoInfo(available() && PhoneService.config().videoCallsEnabled));
 	}
 
 	/** A dimensão de alguém mudou: com a voz presa à dimensão, o retrato não pode esperar o próximo ciclo. */

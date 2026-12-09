@@ -78,6 +78,7 @@ abstract class AppContent {
 		pointerX = x;
 		pointerY = y;
 		pressed = null;
+		pointerPressed(x, y);
 		for (int i = hits.size() - 1; i >= 0; i--) {
 			Hit hit = hits.get(i);
 			if (x >= hit.x && x <= hit.x + hit.w && y >= hit.y && y <= hit.y + hit.h) {
@@ -96,6 +97,7 @@ abstract class AppContent {
 	final void pointerUp(PhoneOS os, float x, float y) {
 		pointerX = x;
 		pointerY = y;
+		pointerLifted(os, x, y);
 		String key = pressed;
 		pressed = null;
 		if (key == null) {
@@ -128,7 +130,7 @@ abstract class AppContent {
 	}
 
 	/** Solta o campo de texto em foco (o celular voltou para a mão: o teclado é do jogo de novo). */
-	final void blur() {
+	void blur() {
 		focus = null;
 	}
 
@@ -137,11 +139,11 @@ abstract class AppContent {
 		pointerReleased();
 	}
 
-	final boolean wantsKeyboard() {
+	boolean wantsKeyboard() {
 		return focus != null;
 	}
 
-	final void typed(PhoneOS os, String text) {
+	void typed(PhoneOS os, String text) {
 		if (focus != null && focus.type(text)) {
 			os.playSound(PhoneSound.KEY_TYPE);
 		}
@@ -188,6 +190,14 @@ abstract class AppContent {
 	void pointerReleased() {
 	}
 
+	/** A press started at {x, y} (before the hit areas are checked); the Browser forwards it to the page. */
+	void pointerPressed(float x, float y) {
+	}
+
+	/** The press ended at {x, y}. */
+	void pointerLifted(PhoneOS os, float x, float y) {
+	}
+
 	/** A área clicável com essa chave está sob o dedo apertado agora? */
 	protected final boolean isPressed(String key) {
 		return key.equals(pressed);
@@ -232,10 +242,15 @@ abstract class AppContent {
 		float scale = d * 0.62f / 34f;
 		g.translate(cx - 17 * scale, cy - 17 * scale);
 		g.scale(scale, scale);
-		Ui.glyph(g, "phone", Color.WHITE, green);
+		Ui.glyph(g, callGlyph(), Color.WHITE, green);
 		g.setTransform(t);
 		g.setStroke(new BasicStroke(1f));
 		return down;
+	}
+
+	/** The symbol on the green call buttons (FaceTime shows a camera). */
+	protected String callGlyph() {
+		return "phone";
 	}
 
 	/** Botão cheio com texto centralizado. */

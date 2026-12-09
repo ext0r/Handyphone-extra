@@ -33,6 +33,9 @@ dependencies {
 	// O Gson compila contra a versão MAIS VELHA entre as plataformas (2.10, a do Minecraft 1.20.1 do Forge): API mais nova
 	// do Gson no common não compila. O slf4j é o do 26.3 (o 1.21.1 traz o 2.0.9; usamos só Logger/LoggerFactory).
 	compileOnly "com.google.code.gson:gson:${project.gson_common_version}"
+	// Music app: MP3 decoding (JLayer) and Opus for nearby listeners (Concentus); the loaders' jars bundle both.
+	compileOnly "javazoom:jlayer:${project.jlayer_version}"
+	compileOnly "io.github.jaredmdobson:concentus:${project.concentus_version}"
 	compileOnly "org.slf4j:slf4j-api:${project.slf4j_version}"
 	// APIs opcionais: só VoiceLink e SquaremapLink as tocam, e só depois de conferir que o mod está instalado.
 	compileOnly "de.maxhenkel.voicechat:voicechat-api:${project.voicechat_api_version}"

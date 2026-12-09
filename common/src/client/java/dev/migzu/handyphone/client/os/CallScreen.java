@@ -56,6 +56,10 @@ final class CallScreen extends AppContent {
 			return;
 		}
 		PhoneData.Call call = os.data.call;
+		if (call.state == PhoneData.CALL_ACTIVE && (call.video || os.remoteVideo() != null)) {
+			drawFaceTime(g, os, call, x, y, w, h);
+			return;
+		}
 		boolean modern = "modern".equals(os.themeId()), aero = "aero".equals(os.themeId()), retro = "retro".equals(os.themeId());
 		Color[] colors = palette(os.themeId());
 		g.setPaint(new GradientPaint(x, y, colors[0], x, y + h, colors[1]));
@@ -147,6 +151,9 @@ final class CallScreen extends AppContent {
 			case PhoneData.CALL_OUTGOING -> roundButton(g, "hangup", Lang.t("handyphone.cancel"), cx, by, RED, true, () -> os.declineCall());
 			case PhoneData.CALL_ACTIVE -> {
 				micButton(g, os, cx - 38, by, call.muted);
+				if (os.data.videoAvailable) {
+					videoButton(g, os, cx, by, false);
+				}
 				roundButton(g, "hangup", Lang.t("handyphone.call.hangup"), cx + 38, by, RED, true, () -> os.declineCall());
 			}
 			default -> {
@@ -159,6 +166,96 @@ final class CallScreen extends AppContent {
 			g.setColor(new Color(255, 255, 255, 60));
 			g.fill(new RoundRectangle2D.Float(cx - 20, y + h - 8, 40, 2.4f, 2, 2));
 		}
+	}
+
+	/**
+	 * FaceTime: the other person's camera fills the screen (their photo while no frame came), this phone's camera in a small window in
+	 * the corner, and the call buttons over the picture.
+	 */
+	private void drawFaceTime(Graphics2D g, PhoneOS os, PhoneData.Call call, float x, float y, float w, float h) {
+		java.awt.image.BufferedImage remote = os.remoteVideo();
+		float cx = x + w / 2f;
+		g.setColor(Color.BLACK);
+		g.fill(new Rectangle2D.Float(x, y, w, h));
+		String who = os.remoteVideoNumber();
+		if (who.isEmpty()) {
+			who = call.firstNumber();
+		}
+		String name = call.conversation != 0 && os.data.conversation(call.conversation) != null ? os.data.conversation(call.conversation).title
+			: who.isEmpty() ? Lang.t("handyphone.call.default_name") : os.data.displayName(who);
+		if (remote != null) {
+			drawCover(g, remote, x, y, w, h, 0);
+		} else {
+			avatar(g, os, dev.migzu.handyphone.net.PhonePayloads.AVATAR_PHONE, who, who, name, cx, y + h * 0.4f, 30);
+			g.setColor(new Color(255, 255, 255, 150));
+			g.setFont(Ui.font(Font.PLAIN, 7.6f));
+			Ui.centered(g, Lang.t("handyphone.facetime.camera_off"), cx, y + h * 0.4f + 46);
+		}
+		// Shade at the top and bottom so the name and the buttons read over any picture.
+		g.setPaint(new GradientPaint(x, y, new Color(0, 0, 0, 150), x, y + 56, new Color(0, 0, 0, 0)));
+		g.fill(new Rectangle2D.Float(x, y, w, 56));
+		g.setPaint(new GradientPaint(x, y + h - 110, new Color(0, 0, 0, 0), x, y + h, new Color(0, 0, 0, 170)));
+		g.fill(new Rectangle2D.Float(x, y + h - 110, w, 110));
+		g.setColor(Color.WHITE);
+		g.setFont(Ui.font(Font.BOLD, 10f));
+		Ui.text(g, fit(g, name, w - 80), x + 10, y + 30);
+		g.setColor(new Color(255, 255, 255, 190));
+		g.setFont(Ui.font(Font.PLAIN, 7.6f));
+		Ui.text(g, Lang.t("handyphone.facetime.label", duration((PhoneClock.millis() - call.answeredLocalMs) / 1000)), x + 10, y + 41);
+
+		// Own camera: a rounded window in the top right corner; tapping it flips front and back.
+		float pw = 44, ph = 60, px = x + w - pw - 8, py = y + 22;
+		if (call.video) {
+			java.awt.image.BufferedImage own = os.ownVideo();
+			hit("flip", px, py, pw, ph, PhoneSound.BUTTON, () -> os.flipCallCamera());
+			g.setColor(new Color(40, 40, 46));
+			g.fill(new RoundRectangle2D.Float(px, py, pw, ph, 12, 12));
+			if (own != null) {
+				drawCover(g, own, px, py, pw, ph, 12);
+			}
+			g.setColor(new Color(255, 255, 255, 90));
+			g.setStroke(new BasicStroke(0.8f));
+			g.draw(new RoundRectangle2D.Float(px, py, pw, ph, 12, 12));
+			g.setStroke(new BasicStroke(1f));
+			// Flip mark: two arrows chasing each other in a small dark circle.
+			float fx = px + pw - 9, fy = py + ph - 9;
+			g.setColor(new Color(0, 0, 0, 120));
+			g.fill(new Ellipse2D.Float(fx - 6, fy - 6, 12, 12));
+			g.setColor(Color.WHITE);
+			g.setStroke(new BasicStroke(1.1f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+			g.draw(new Arc2D.Float(fx - 3.5f, fy - 3.5f, 7, 7, 20, 150, Arc2D.OPEN));
+			g.draw(new Arc2D.Float(fx - 3.5f, fy - 3.5f, 7, 7, 200, 150, Arc2D.OPEN));
+			g.setStroke(new BasicStroke(1f));
+		}
+
+		float by = y + h - 82;
+		micButton(g, os, cx - 38, by, call.muted);
+		videoButton(g, os, cx, by, call.video);
+		roundButton(g, "hangup", Lang.t("handyphone.call.hangup"), cx + 38, by, RED, true, () -> os.declineCall());
+		g.setColor(new Color(255, 255, 255, 60));
+		g.fill(new RoundRectangle2D.Float(cx - 20, y + h - 8, 40, 2.4f, 2, 2));
+	}
+
+	/** Camera on/off in a call (FaceTime): white when on, like the mute button. */
+	private void videoButton(Graphics2D g, PhoneOS os, float cx, float top, boolean on) {
+		float r = 17;
+		boolean down = hit("video", cx - r - 4, top - 4, r * 2 + 8, r * 2 + 22, PhoneSound.BUTTON, () -> os.toggleCallVideo());
+		g.setColor(on ? Color.WHITE : (down ? new Color(255, 255, 255, 70) : new Color(255, 255, 255, 40)));
+		g.fill(new Ellipse2D.Float(cx - r, top, r * 2, r * 2));
+		Color ink = on ? new Color(0x23252C) : Color.WHITE;
+		float my = top + r;
+		g.setColor(ink);
+		g.fill(new RoundRectangle2D.Float(cx - 8.5f, my - 5.5f, 11.5f, 11, 3.5f, 3.5f));
+		java.awt.geom.Path2D lens = new java.awt.geom.Path2D.Float();
+		lens.moveTo(cx + 3.5f, my - 1.5f);
+		lens.lineTo(cx + 8.5f, my - 5f);
+		lens.lineTo(cx + 8.5f, my + 5f);
+		lens.lineTo(cx + 3.5f, my + 1.5f);
+		lens.closePath();
+		g.fill(lens);
+		g.setColor(new Color(255, 255, 255, 200));
+		g.setFont(Ui.font(Font.PLAIN, 7.4f));
+		Ui.centered(g, Lang.t(on ? "handyphone.facetime.camera_on" : "handyphone.facetime.camera"), cx, top + r * 2 + 11);
 	}
 
 	/** As pessoas da chamada em grupo, uma por linha: bolinha verde = na chamada, cinza = ainda tocando; e as marcas de mudo e sem voz. */

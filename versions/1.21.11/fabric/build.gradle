@@ -40,6 +40,7 @@ repositories {
 		filter {
 			includeGroup "xyz.jpenilla"
 			includeGroup "io.github.jaredmdobson"
+			includeGroup "me.friwi"
 		}
 	}
 }
@@ -111,9 +112,18 @@ dependencies {
 
 	compileOnly "xyz.jpenilla:squaremap-api:${project.squaremap_api_version}"
 	compileOnly "de.maxhenkel.voicechat:voicechat-api:${project.voicechat_api_version}"
+	// Browser app: MCEF Modern (Chromium) is OPTIONAL. Only compiled against; McefWeb is loaded only when the mod is installed.
+	modCompileOnly "maven.modrinth:mcef-modern:${project.fabric12111_mcef_modern_version}"
+	// Bundled (jar-in-jar, unmodified; MCEF Modern is LGPL-2.1) so the Browser works without installing it. Chromium itself (~150 MB)
+	// is still downloaded by MCEF the first time the Browser opens.
+	include "maven.modrinth:mcef-modern:${project.fabric12111_mcef_modern_version}"
+	compileOnly "me.friwi:jcef-api:${project.jcef_api_version}"
 
 	clientImplementation "io.github.jaredmdobson:concentus:${project.concentus_version}"
 	include "io.github.jaredmdobson:concentus:${project.concentus_version}"
+	// Music app (MP3 player): JLayer (LGPL-2.1), unmodified.
+	clientImplementation "javazoom:jlayer:${project.jlayer_version}"
+	include "javazoom:jlayer:${project.jlayer_version}"
 
 	// Só no ambiente de teste (não vão no jar): -Pvoice = Simple Voice Chat, -Pmap = squaremap, -Pshaders = Iris + Sodium, nas versões Fabric 1.21.11.
 	if (project.hasProperty("voice")) {

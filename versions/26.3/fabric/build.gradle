@@ -42,6 +42,11 @@ repositories {
 		forRepository { mavenCentral() }
 		filter { includeGroup "io.github.jaredmdobson" }
 	}
+	// Browser app: the JCEF API that MCEF Modern bundles (compile only).
+	exclusiveContent {
+		forRepository { mavenCentral() }
+		filter { includeGroup "me.friwi" }
+	}
 }
 
 loom {
@@ -115,6 +120,13 @@ dependencies {
 	// Simple Voice Chat leva a voz das ligações. Dependência OPCIONAL: só a API entra na compilação, e o mod não
 	// vai no jar. Para testar com ele: ./gradlew runServer -Pvoice (ou runClient -Pvoice, runClientGameTest -Pvoice).
 	compileOnly "de.maxhenkel.voicechat:voicechat-api:${project.voicechat_api_version}"
+
+	// Browser app: MCEF Modern (Chromium) is OPTIONAL. Only compiled against; McefWeb is loaded only when the mod is installed.
+	compileOnly "maven.modrinth:mcef-modern:${project.mcef_modern_version}"
+	// Bundled (jar-in-jar, unmodified; MCEF Modern is LGPL-2.1) so the Browser works without installing it. Chromium itself (~150 MB)
+	// is still downloaded by MCEF the first time the Browser opens.
+	include "maven.modrinth:mcef-modern:${project.mcef_modern_version}"
+	compileOnly "me.friwi:jcef-api:${project.jcef_api_version}"
 	if (project.hasProperty("voice")) {
 		localRuntime "maven.modrinth:simple-voice-chat:${project.voicechat_version}"
 	}
@@ -122,6 +134,9 @@ dependencies {
 	// Som dos clipes de vídeo (1.6): Concentus (Opus, BSD), embutido no jar (jar-in-jar do Loom; quem grava e quem assiste precisa dele).
 	clientImplementation "io.github.jaredmdobson:concentus:${project.concentus_version}"
 	include "io.github.jaredmdobson:concentus:${project.concentus_version}"
+	// Music app (MP3 player): JLayer (LGPL-2.1), unmodified.
+	clientImplementation "javazoom:jlayer:${project.jlayer_version}"
+	include "javazoom:jlayer:${project.jlayer_version}"
 
 	// Só para testar compatibilidade com shaders: ./gradlew runClient -Pshaders (não entra no jar).
 	if (project.hasProperty("shaders")) {

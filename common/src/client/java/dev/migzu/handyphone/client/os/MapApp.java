@@ -310,6 +310,8 @@ final class MapApp extends AppContent {
 		String note = null;
 		if (!data.map.received) {
 			note = Lang.t("handyphone.map.note.no_server");
+		} else if (!data.map.installed && os.mapExplored()) {
+			note = Lang.t("handyphone.map.note.explored");
 		} else if (!data.map.installed) {
 			note = Lang.t("handyphone.map.note.no_map");
 		} else if (!data.map.rendered) {
@@ -415,12 +417,15 @@ final class MapApp extends AppContent {
 		PhoneData.MapInfo info = os.data.map;
 		TileCache tiles = os.data.tiles;
 		tiles.beginFrame();
-		if (!info.rendered || info.maxZoom < 0) {
+		boolean own = os.mapExplored();
+		int maxZoom = own ? ExploredMap.MAX_ZOOM : info.maxZoom;
+		if (!own && !info.rendered || maxZoom < 0) {
 			return;
 		}
+		TileSource source = os.tileSource();
 		int levelsOut = scale >= 1f ? 0 : (int) Math.round(Math.log(1.0 / scale) / Math.log(2));
-		int tileZoom = Math.max(0, info.maxZoom - levelsOut);
-		long span = 512L << (info.maxZoom - tileZoom);
+		int tileZoom = Math.max(0, maxZoom - levelsOut);
+		long span = 512L << (maxZoom - tileZoom);
 		double left = centerX - (cx - x) / scale, right = centerX + (x + w - cx) / scale;
 		double top = centerZ - (cy - y) / scale, bottom = centerZ + (y + h - cy) / scale;
 		int x0 = (int) Math.floorDiv((long) Math.floor(left), span), x1 = (int) Math.floorDiv((long) Math.floor(right), span);
@@ -432,7 +437,7 @@ final class MapApp extends AppContent {
 		g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, pxPerUnit >= 1f ? RenderingHints.VALUE_INTERPOLATION_NEAREST_NEIGHBOR : RenderingHints.VALUE_INTERPOLATION_BILINEAR);
 		for (int tz = z0; tz <= z1; tz++) {
 			for (int tx = x0; tx <= x1; tx++) {
-				BufferedImage image = tiles.get(new TileCache.Key(tileZoom, tx, tz), os.backend, os.time);
+				BufferedImage image = tiles.get(new TileCache.Key(tileZoom, tx, tz), source, os.time);
 				if (image == null) {
 					continue;
 				}

@@ -75,6 +75,7 @@ public final class HandyPhoneMc {
 		}
 		PhoneClientNet.onDisconnect();
 		PhoneWorldModel.reset();
+		dev.migzu.handyphone.client.phone.ExploredMapScanner.leave();
 	}
 
 	/** Fim de cada tick do cliente. */
@@ -88,6 +89,7 @@ public final class HandyPhoneMc {
 		LocationTracker.tick(mc);
 		CallAudio.tick(mc);
 		PhoneWorldModel.tick(mc);
+		dev.migzu.handyphone.client.phone.ExploredMapScanner.tick(mc);
 		PhoneLens.tick(mc);
 		KeyConflictNotice.tick(mc);
 		// Sem tela aberta, a tecla puxa o celular para a mão (câmera livre, roda no destaque) ou, já na mão, o guarda.

@@ -4,6 +4,7 @@ version: '${version}'
 api-version: '26.3'
 description: A 3D phone for every player (messages, photos, map, calls). Server side; players use the HandyPhone Fabric mod.
 author: Migzu
+contributors: [XTor]
 website: https://modrinth.com/mod/handyphone
 folia-supported: false
 softdepend: [voicechat, squaremap]

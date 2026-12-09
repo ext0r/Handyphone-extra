@@ -46,6 +46,9 @@ public final class HandyPhoneFabricClient implements ClientModInitializer, Clien
 		};
 		// Sons, pacotes e o celular dos outros, já aqui (o Fabric entrega tudo na thread do cliente, como antes da divisão em mc/).
 		HandyPhoneMc.init();
+		if (net.fabricmc.loader.api.FabricLoader.getInstance().isModLoaded("mcef-modern")) {
+			McefWeb.install(dev.migzu.handyphone.client.phone.PhoneController.INSTANCE.os);
+		}
 		// A categoria da tecla em Controles: o mc cria o mesmo record (igual pelo id); o jogo só a lista se for registrada.
 		KeyMapping.Category.register(HandyPhoneMc.CATEGORY.id());
 		KeyBindingHelper.registerKeyBinding(HandyPhoneMc.EXPAND_KEY);

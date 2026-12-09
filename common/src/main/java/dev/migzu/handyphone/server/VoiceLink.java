@@ -36,6 +36,8 @@ import java.util.UUID;
 public final class VoiceLink implements VoicechatPlugin {
 	/** Categoria de volume própria: o jogador tem uma barra "Ligações" no SVC. */
 	static final String CATEGORY = "handyphone_calls";
+	/** Volume bar "Phone music": music other players play near you. */
+	static final String MUSIC_CATEGORY = "handyphone_music";
 	/** Quantos blocos de alcance o sussurro tem se a configuração do SVC não disser (o padrão dele é metade). */
 	private static final String WHISPER_KEY = "whisper_distance";
 
@@ -59,7 +61,13 @@ public final class VoiceLink implements VoicechatPlugin {
 		registration.registerEvent(VoicechatServerStartedEvent.class, this::onStarted);
 		registration.registerEvent(VoicechatServerStoppedEvent.class, event -> VoiceStatus.serverStopped());
 		registration.registerEvent(PlayerConnectedEvent.class, event -> setVoice(event.getConnection(), true));
-		registration.registerEvent(PlayerDisconnectedEvent.class, event -> VoiceStatus.setVoice(event.getPlayerUuid(), false));
+		registration.registerEvent(PlayerDisconnectedEvent.class, event -> {
+			VoiceStatus.setVoice(event.getPlayerUuid(), false);
+			VoiceStatus.MusicSink sink = VoiceStatus.musicSink();
+			if (sink != null) {
+				sink.forget(event.getPlayerUuid());
+			}
+		});
 		registration.registerEvent(PlayerStateChangedEvent.class, event -> VoiceStatus.setVoice(event.getPlayerUuid(), !event.isDisabled() && !event.isDisconnected()));
 		registration.registerEvent(MicrophonePacketEvent.class, this::onMicrophone);
 		registerClientEvents(registration);
@@ -103,7 +111,60 @@ public final class VoiceLink implements VoicechatPlugin {
 		} catch (RuntimeException e) {
 			HandyPhoneCore.LOGGER.warn("HandyPhone: couldn't register the calls volume category", e);
 		}
+		try {
+			api.registerVolumeCategory(api.volumeCategoryBuilder()
+				.setId(MUSIC_CATEGORY)
+				.setName("Phone music")
+				.setDescription("Music other players play on their phone near you")
+				.setIcon(phoneIcon())
+				.build());
+		} catch (RuntimeException e) {
+			HandyPhoneCore.LOGGER.warn("HandyPhone: couldn't register the phone music volume category", e);
+		}
+		VoiceStatus.setMusicSink(new Music(api));
 		VoiceStatus.serverStarted();
+	}
+
+	/** Phone music: one entity channel per player who plays music, following them; nobody they blocked (or who blocked them) hears it. */
+	private static final class Music implements VoiceStatus.MusicSink {
+		private final VoicechatServerApi api;
+		private final java.util.Map<UUID, de.maxhenkel.voicechat.api.audiochannel.EntityAudioChannel> channels = new java.util.concurrent.ConcurrentHashMap<>();
+		private final java.util.Map<UUID, java.util.Set<UUID>> excluded = new java.util.concurrent.ConcurrentHashMap<>();
+
+		Music(VoicechatServerApi api) {
+			this.api = api;
+		}
+
+		@Override
+		public void send(UUID sender, byte[] opus, float distance, java.util.Set<UUID> without) {
+			excluded.put(sender, without);
+			de.maxhenkel.voicechat.api.audiochannel.EntityAudioChannel channel = channels.get(sender);
+			if (channel == null || channel.isClosed()) {
+				VoicechatConnection connection = api.getConnectionOf(sender);
+				if (connection == null || connection.getPlayer() == null) {
+					return;
+				}
+				UUID id = UUID.nameUUIDFromBytes(("handyphone-music:" + sender).getBytes(StandardCharsets.UTF_8));
+				channel = api.createEntityAudioChannel(id, connection.getPlayer());
+				if (channel == null) {
+					return;
+				}
+				channel.setCategory(MUSIC_CATEGORY);
+				channel.setFilter(p -> !p.getUuid().equals(sender) && !excluded.getOrDefault(sender, java.util.Set.of()).contains(p.getUuid()));
+				channels.put(sender, channel);
+			}
+			channel.setDistance(distance);
+			channel.send(opus);
+		}
+
+		@Override
+		public void forget(UUID sender) {
+			excluded.remove(sender);
+			de.maxhenkel.voicechat.api.audiochannel.EntityAudioChannel channel = channels.remove(sender);
+			if (channel != null) {
+				channel.flush();
+			}
+		}
 	}
 
 	private static void setVoice(VoicechatConnection connection, boolean on) {

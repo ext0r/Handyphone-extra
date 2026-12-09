@@ -7,7 +7,7 @@ import java.util.List;
  * jogo; quem implementa isto é a camada de rede do cliente. As respostas voltam
  * pelos métodos {@code apply...} do PhoneOS.
  */
-public interface PhoneBackend {
+public interface PhoneBackend extends TileSource {
 	/**
 	 * Pede o histórico de uma conversa e a marca como lida.
 	 *
@@ -178,6 +178,14 @@ public interface PhoneBackend {
 
 	/** Liga ou desliga o mudo (o servidor é quem para de repassar a voz). */
 	void callMute(long id, boolean on);
+
+	/** Music: the next quiet Opus frames of the MP3 this player plays for people nearby (called from the music thread). */
+	default void musicAudio(byte[][] frames) {
+	}
+
+	/** FaceTime: sends one camera frame (JPEG) in call {@code id}; an empty array turns the camera off for the others. Any thread. */
+	default void callVideo(long id, byte[] jpeg) {
+	}
 
 	/** Usado quando não há servidor com o mod: nenhum pedido faz nada. */
 	PhoneBackend OFFLINE = new PhoneBackend() {

@@ -125,6 +125,24 @@ public final class PhoneConfig {
 	public int maxCallParticipants = 8;
 	/** Segundos que a ligação toca antes de virar "não atendeu". */
 	public int ringSeconds = 30;
+	/** FaceTime: callers can turn their camera on during a call. Frames are only relayed, never stored. */
+	public boolean videoCallsEnabled = true;
+	/** Most people in one call while video is relayed (each frame is sent to every other person). */
+	public int maxVideoParticipants = 4;
+	/** Frames per second a player may send; extra frames are dropped. */
+	public int maxVideoFps = 24;
+	/**
+	 * Without squaremap, phones draw their own map from the chunks the game already sent them: surface only, no caves, no players, no
+	 * Nether. Off = the map is a plain grid, as before.
+	 */
+	public boolean exploredMapEnabled = true;
+	/**
+	 * Music: players can let people near them hear the MP3s they play on the phone, quietly, through Simple Voice Chat (listeners can turn
+	 * the "Phone music" volume down or off in its settings). Players muted with /handyphone mute can't. Audio can't be word-filtered.
+	 */
+	public boolean musicNearbyEnabled = true;
+	/** Blocks around a player who hear their music. */
+	public int musicNearbyDistance = 12;
 
 	/** Liga o scroll.in (fotos públicas para o servidor todo, 1.4). Desligado, o servidor recusa tudo e o ícone some do celular. */
 	public boolean publicFeed = true;
@@ -190,7 +208,7 @@ public final class PhoneConfig {
 		} catch (IOException | RuntimeException e) {
 			HandyPhoneCore.LOGGER.error(
 				"HandyPhone: {} couldn't be read ({}). For safety these were turned OFF: liveLocationEnabled, mapTilesEnabled, "
-					+ "locationMessagesEnabled, allowComputerUpload, photosEnabled, callsEnabled, publicFeed, clipsEnabled, clipVoiceRecording and allowComputerGifs. The file was not changed; fix the error and restart the server.",
+					+ "locationMessagesEnabled, allowComputerUpload, photosEnabled, callsEnabled, videoCallsEnabled, exploredMapEnabled, musicNearbyEnabled, publicFeed, clipsEnabled, clipVoiceRecording and allowComputerGifs. The file was not changed; fix the error and restart the server.",
 				file, e.toString()
 			);
 			return failClosed();
@@ -217,6 +235,9 @@ public final class PhoneConfig {
 		config.photosEnabled = false;
 		// Ligações também: o dono pode tê-las desligado, e um erro de vírgula não pode ligá-las de volta.
 		config.callsEnabled = false;
+		config.videoCallsEnabled = false;
+		config.exploredMapEnabled = false;
+		config.musicNearbyEnabled = false;
 		// O feed é público: um erro de vírgula não pode ligá-lo de volta.
 		config.publicFeed = false;
 		// Clipes gravam a voz de quem está perto: um erro de vírgula não pode ligar de volta nada disso.
@@ -237,6 +258,9 @@ public final class PhoneConfig {
 		maxSavedPlaces = Math.max(1, Math.min(maxSavedPlaces, 100));
 		maxCallParticipants = Math.max(2, Math.min(maxCallParticipants, 32));
 		ringSeconds = Math.max(5, Math.min(ringSeconds, 120));
+		maxVideoParticipants = Math.max(2, Math.min(maxVideoParticipants, 8));
+		maxVideoFps = Math.max(1, Math.min(maxVideoFps, 30));
+		musicNearbyDistance = Math.max(4, Math.min(musicNearbyDistance, 32));
 		if (!"any".equals(feedPhotoSource)) {
 			feedPhotoSource = "camera";
 		}

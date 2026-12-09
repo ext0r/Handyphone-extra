@@ -1,0 +1,64 @@
+plugins {
+	id 'java-library'
+}
+
+// The Paper plugin for Minecraft 1.21.11: the same sources as paper/ (and common/src/main), compiled against the Paper 1.21.11 API with
+// Java 21. Players use the HandyPhone 1.21.11 client mod (Fabric or NeoForge); the protocol is the same.
+// Jar: build/libs/handyphone-<version>-paper-1.21.11.jar.
+layout.buildDirectory = rootProject.layout.projectDirectory.dir("build/paper1.21.11")
+
+def commonDir = rootProject.file("common")
+def paperDir = rootProject.file("paper")
+
+repositories {
+	mavenCentral()
+	maven { url = "https://repo.papermc.io/repository/maven-public/" }
+	exclusiveContent {
+		forRepository { maven { url = "https://maven.maxhenkel.de/repository/public" } }
+		filter { includeGroup "de.maxhenkel.voicechat" }
+	}
+}
+
+sourceSets {
+	main {
+		java.srcDir(new File(paperDir, "src/main/java"))
+		java.srcDir(new File(commonDir, "src/main/java"))
+		resources.srcDir(new File(paperDir, "src/main/resources"))
+		resources.srcDir(new File(commonDir, "src/main/resources"))
+	}
+}
+
+dependencies {
+	compileOnly "io.papermc.paper:paper-api:${project.paper12111_api_version}"
+	compileOnly "com.google.code.gson:gson:${project.gson_common_version}"
+	compileOnly "org.slf4j:slf4j-api:${project.slf4j_version}"
+	compileOnly "de.maxhenkel.voicechat:voicechat-api:${project.voicechat_api_version}"
+	compileOnly "xyz.jpenilla:squaremap-api:${project.squaremap_api_version}"
+}
+
+java {
+	toolchain.languageVersion = JavaLanguageVersion.of(21)
+}
+
+tasks.withType(JavaCompile).configureEach {
+	it.options.release = 21
+	it.options.encoding = "UTF-8"
+}
+
+processResources {
+	def version = project.version
+	inputs.property "version", version
+	filesMatching("plugin.yml") {
+		expand "version": version
+		// Same plugin.yml as paper/, but for this server version (an older Paper refuses a plugin that asks for a newer API).
+		filter { line -> line.startsWith("api-version:") ? "api-version: '1.21.11'" : line }
+	}
+}
+
+jar {
+	archiveFileName = "handyphone-${project.version}-paper-1.21.11.jar"
+	destinationDirectory = rootProject.layout.projectDirectory.dir("build/libs")
+	from(rootProject.file("LICENSE")) {
+		rename { "LICENSE_handyphone" }
+	}
+}

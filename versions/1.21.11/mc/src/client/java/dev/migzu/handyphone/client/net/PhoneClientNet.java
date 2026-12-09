@@ -395,6 +395,30 @@ public final class PhoneClientNet implements PhoneBackend {
 				os.applyPlaces(places);
 			}
 		});
+		ClientNet.receive(PhonePayloads.ExtrasInfo.TYPE, packet -> {
+			synchronized (os) {
+				os.applyExtrasInfo(packet.exploredMap(), packet.musicNearby());
+			}
+		});
+		ClientNet.receive(PhonePayloads.VideoInfo.TYPE, packet -> {
+			synchronized (os) {
+				os.applyVideoInfo(packet.enabled());
+			}
+		});
+		ClientNet.receive(PhonePayloads.CallVideoFrame.TYPE, packet -> {
+			// Parts put back together, then decoded before taking the lock; a frame that is not a small JPEG is ignored (empty = camera off).
+			byte[] jpeg = VIDEO_PARTS.add(packet.number(), packet.seq(), packet.part(), packet.parts(), packet.data());
+			if (jpeg == null) {
+				return;
+			}
+			java.awt.image.BufferedImage frame = PhoneOS.decodeVideoFrame(jpeg);
+			if (frame == null && jpeg.length > 0) {
+				return;
+			}
+			synchronized (os) {
+				os.applyVideoFrame(packet.number(), frame);
+			}
+		});
 		ClientNet.receive(PhonePayloads.CallInfo.TYPE, packet -> {
 			synchronized (os) {
 				os.applyCallInfo(packet.available(), packet.crossDimension());
@@ -717,6 +741,9 @@ public final class PhoneClientNet implements PhoneBackend {
 	 * Os pedidos saem do celular com a trava do PhoneOS presa (às vezes na thread
 	 * de desenho), então o envio é repassado para a thread do jogo.
 	 */
+	private static final dev.migzu.handyphone.client.os.VideoAssembler VIDEO_PARTS = new dev.migzu.handyphone.client.os.VideoAssembler();
+	private final java.util.concurrent.atomic.AtomicInteger videoSeq = new java.util.concurrent.atomic.AtomicInteger();
+
 	private static void send(PhonePayloads.Payload payload) {
 		Minecraft mc = Minecraft.getInstance();
 		mc.execute(() -> {
@@ -1015,5 +1042,20 @@ public final class PhoneClientNet implements PhoneBackend {
 	@Override
 	public void callMute(long id, boolean on) {
 		send(new PhonePayloads.CallMute(id, on));
+	}
+
+	@Override
+	public void callVideo(long id, byte[] jpeg) {
+		// Split under the ~32 KB client packet limit; the receivers put the parts back together.
+		int seq = videoSeq.incrementAndGet();
+		byte[][] parts = dev.migzu.handyphone.client.os.VideoAssembler.split(jpeg);
+		for (int i = 0; i < parts.length; i++) {
+			send(new PhonePayloads.CallVideo(id, seq, i, parts.length, parts[i]));
+		}
+	}
+
+	@Override
+	public void musicAudio(byte[][] frames) {
+		send(new PhonePayloads.MusicAudio(frames));
 	}
 }

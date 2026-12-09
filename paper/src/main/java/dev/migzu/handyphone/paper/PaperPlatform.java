@@ -65,7 +65,13 @@ final class PaperPlatform implements PhonePlatform {
 	@Override
 	public Path worldRoot() {
 		// A raiz do save (./world), o mesmo que o LevelResource.ROOT do Fabric; getWorldContainer() é obsoleto e getWorldPath() é da dimensão.
-		return Bukkit.getServer().getLevelDirectory();
+		// getLevelDirectory() exists from Paper 26.x; the same source also builds the 1.21.11 plugin, where the main world's folder (loaded
+		// before onEnable, the plugin is POSTWORLD) is the save root.
+		try {
+			return (Path) org.bukkit.Server.class.getMethod("getLevelDirectory").invoke(Bukkit.getServer());
+		} catch (ReflectiveOperationException e) {
+			return Bukkit.getWorlds().get(0).getWorldFolder().toPath();
+		}
 	}
 
 	@Override

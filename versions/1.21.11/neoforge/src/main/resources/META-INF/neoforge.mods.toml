@@ -10,6 +10,7 @@ displayName = "Migzu's HandyPhone"
 displayURL = "https://modrinth.com/mod/handyphone"
 logoFile = "assets/handyphone/icon.png"
 authors = "Migzu"
+credits = "Edited by XTor"
 description = '''A real phone in Minecraft: messages, photos, location, calls and more.'''
 
 [[dependencies.handyphone]]

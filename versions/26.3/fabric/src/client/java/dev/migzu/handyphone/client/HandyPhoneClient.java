@@ -50,6 +50,7 @@ public class HandyPhoneClient implements ClientModInitializer {
 		PhoneWorldModel.register();
 		// Tecla do celular presa a outro mapeamento (de outro mod, quase sempre): avisa no chat, uma vez por combinação.
 		ClientPlayConnectionEvents.JOIN.register((handler, sender, mc) -> KeyConflictNotice.onJoin());
+		ClientPlayConnectionEvents.DISCONNECT.register((handler, mc) -> dev.migzu.handyphone.client.phone.ExploredMapScanner.leave());
 
 		ClientTickEvents.END_CLIENT_TICK.register(mc -> {
 			PhoneLang.tick(mc);
@@ -57,6 +58,7 @@ public class HandyPhoneClient implements ClientModInitializer {
 			LocationTracker.tick(mc);
 			CallAudio.tick(mc);
 			PhoneWorldModel.tick(mc);
+			dev.migzu.handyphone.client.phone.ExploredMapScanner.tick(mc);
 			dev.migzu.handyphone.client.phone.PhoneLens.tick(mc);
 			KeyConflictNotice.tick(mc);
 			// Sem tela aberta, a tecla puxa o celular para a mão (câmera livre, roda no destaque) ou, já na mão, o guarda.

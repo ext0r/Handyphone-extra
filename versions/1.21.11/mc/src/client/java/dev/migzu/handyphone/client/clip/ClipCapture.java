@@ -24,7 +24,7 @@ import net.minecraft.client.renderer.RenderPipelines;
 public final class ClipCapture {
 	public static final ClipCapture INSTANCE = new ClipCapture();
 
-	public static final int FPS = 20;
+	public static final int FPS = 24;
 	/** Tamanho máximo do clipe (decisão do Migzu: 320x180). */
 	public static final int MAX_W = 320, MAX_H = 180;
 	private static final long INTERVAL_NANOS = 1_000_000_000L / FPS;

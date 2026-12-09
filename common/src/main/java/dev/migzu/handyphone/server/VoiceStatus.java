@@ -53,8 +53,28 @@ public final class VoiceStatus {
 		VERSION.incrementAndGet();
 	}
 
+	/** Plays a player's phone music to people near them (set by VoiceLink while Simple Voice Chat runs; null otherwise). */
+	public interface MusicSink {
+		/** One 20 ms Opus frame from {@code sender}, heard within {@code distance} blocks by everyone except {@code excluded}. */
+		void send(UUID sender, byte[] opus, float distance, Set<UUID> excluded);
+
+		/** The sender left: drop their channel. */
+		void forget(UUID sender);
+	}
+
+	private static volatile MusicSink musicSink;
+
+	public static MusicSink musicSink() {
+		return musicSink;
+	}
+
+	public static void setMusicSink(MusicSink sink) {
+		musicSink = sink;
+	}
+
 	public static void serverStopped() {
 		serverReady = false;
+		musicSink = null;
 		WITH_VOICE.clear();
 		snapshot = VoiceRouting.Snapshot.EMPTY;
 		VERSION.incrementAndGet();

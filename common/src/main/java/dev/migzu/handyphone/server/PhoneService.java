@@ -307,6 +307,7 @@ public final class PhoneService {
 	private final PoseService poses;
 	/** Ligações de voz (precisam do Simple Voice Chat). */
 	private final CallService calls;
+	private final MusicService music = new MusicService(this);
 	private boolean photosAvailable = true;
 	private final Map<UUID, Upload> uploads = new HashMap<>();
 	private final Map<UUID, ArrayDeque<Long>> recentUploads = new HashMap<>();
@@ -454,6 +455,7 @@ public final class PhoneService {
 			service.downloadBuckets.remove(uuid);
 			service.location.onDisconnect(uuid);
 			service.calls.onDisconnect(uuid);
+			service.music.onDisconnect(uuid);
 			service.poses.onDisconnect(uuid);
 			service.feed.onDisconnect(uuid);
 			service.avatars.onDisconnect(uuid);
@@ -1203,6 +1205,9 @@ public final class PhoneService {
 		// Pose do celular (1.3): o cliente só manda quando muda; barato, mas no orçamento como todo o resto.
 		route(PhonePayloads.PhonePose.TYPE, 0.5, (s, pl, p) -> s.poses.onPose(pl, p));
 		route(PhonePayloads.CallMute.TYPE, 3, (s, pl, p) -> s.calls.mute(pl.getUUID(), p.id(), p.on()));
+		// FaceTime: frames are cheap here because CallService.video caps them per second on its own (a budget charge would kick a normal stream).
+		route(PhonePayloads.CallVideo.TYPE, 0.02, (s, pl, p) -> s.calls.video(pl.getUUID(), p.id(), p.seq(), p.part(), p.parts(), p.data()));
+		route(PhonePayloads.MusicAudio.TYPE, 0.02, (s, pl, p) -> s.music.audio(pl, p.frames()));
 		// scroll.in (1.4): publicar é caro (e tem limite por dia); curtir é barato, mas leva o estado (repetir não muda nada).
 		route(PhonePayloads.FeedGet.TYPE, 1, (s, pl, p) -> s.feed.onGet(pl, p));
 		route(PhonePayloads.FeedEligibleGet.TYPE, 2, (s, pl, p) -> s.feed.onEligibleGet(pl));

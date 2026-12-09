@@ -119,7 +119,8 @@ final class AeroTheme extends Theme {
 
 	@Override
 	float screenRadius() {
-		return 3f;
+		// Rounded like a modern phone screen, inside the body's FACE_R corners.
+		return 18f;
 	}
 
 	@Override
@@ -158,7 +159,7 @@ final class AeroTheme extends Theme {
 		}
 
 		Shape oldClip = g.getClip();
-		g.clip(new RoundRectangle2D.Float(SX, SY, SW, SH, 3, 3));
+		g.clip(new RoundRectangle2D.Float(SX, SY, SW, SH, screenRadius() * 2, screenRadius() * 2));
 
 		float u = clamp01(os.unlock.f());
 		float a = clamp01(os.appOpen.f());

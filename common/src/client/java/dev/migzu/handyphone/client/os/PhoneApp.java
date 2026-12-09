@@ -24,6 +24,29 @@ final class PhoneApp extends AppContent {
 	private Tab tab = Tab.KEYPAD;
 	private final Field number = new Field(9, true);
 	private float scroll, maxScroll;
+	/** FaceTime: the same keypad, contacts and recents, but every call starts with the camera on. */
+	private final boolean video;
+
+	PhoneApp() {
+		this(false);
+	}
+
+	PhoneApp(boolean video) {
+		this.video = video;
+	}
+
+	private void dial(PhoneOS os, String number) {
+		if (video) {
+			os.startVideoCall(number);
+		} else {
+			dial(os, number);
+		}
+	}
+
+	@Override
+	protected String callGlyph() {
+		return video ? "facetime" : "phone";
+	}
 
 	@Override
 	void opened(PhoneOS os) {
@@ -54,7 +77,7 @@ final class PhoneApp extends AppContent {
 	void key(PhoneOS os, PhoneOS.Key key) {
 		super.key(os, key);
 		if (key == PhoneOS.Key.ENTER && focus != null) {
-			os.startCall(number.value());
+			dial(os, number.value());
 		}
 	}
 
@@ -74,7 +97,7 @@ final class PhoneApp extends AppContent {
 
 	@Override
 	void draw(Graphics2D g, PhoneOS os, float x, float y, float w, float h, Color accent) {
-		if (!os.data.callInfoReceived || !os.data.callsAvailable) {
+		if (!os.data.callInfoReceived || !os.data.callsAvailable || video && !os.data.videoAvailable) {
 			drawUnavailable(g, os, x, y, w, h);
 			return;
 		}
@@ -207,7 +230,7 @@ final class PhoneApp extends AppContent {
 		// Ligar.
 		float cy = y + 40 + 4 * (keyH + gap) + 2;
 		boolean ready = !digits.isEmpty();
-		boolean down = hit("dial", rx, cy, rw, 26, PhoneSound.BUTTON, () -> os.startCall(number.value()));
+		boolean down = hit("dial", rx, cy, rw, 26, PhoneSound.BUTTON, () -> dial(os, number.value()));
 		g.setColor(!ready ? new Color(0xB9D9C3) : down ? Ui.shade(CALL_GREEN, 0.85f) : CALL_GREEN);
 		g.fill(new RoundRectangle2D.Float(rx, cy, rw, 26, 13, 13));
 		java.awt.geom.AffineTransform t = g.getTransform();
@@ -270,9 +293,9 @@ final class PhoneApp extends AppContent {
 			if (os.data.callsAvailable && whole && (!group || c != null)) {
 				callButton(g, "back:" + i, rx + rw - 14, ry + ROW_H / 2f - 1, 17, () -> {
 					if (group) {
-						os.callGroup(conv);
+						os.callGroup(conv, video);
 					} else {
-						os.startCall(number);
+						dial(os, number);
 					}
 				});
 			}
@@ -314,7 +337,7 @@ final class PhoneApp extends AppContent {
 			g.setColor(MUTED);
 			g.setFont(Ui.font(Font.PLAIN, 7.4f));
 			Ui.text(g, PhoneData.formatNumber(num), rx + 28, ry + 22.5f);
-			callButton(g, "call:" + num, rx + rw - 16, ry + ROW_H / 2f - 1, 18, () -> os.startCall(num));
+			callButton(g, "call:" + num, rx + rw - 16, ry + ROW_H / 2f - 1, 18, () -> dial(os, num));
 		}
 		g.setClip(oldClip);
 	}

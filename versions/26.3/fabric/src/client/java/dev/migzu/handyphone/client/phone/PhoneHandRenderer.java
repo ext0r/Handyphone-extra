@@ -266,14 +266,17 @@ public final class PhoneHandRenderer {
 		});
 		// A tela depois do corpo: os cantos arredondados da imagem são semitransparentes e precisam do corpo já desenhado embaixo.
 		boolean dark = screenTexture == null;
-		int screenColor = dark ? 0xFF0A0A0C : 0xFFFFFFFF;
-		collector.order(screenOrder).submitCustomGeometry(poseStack, RenderTypes.text(dark ? PhoneDisplay.BODY_TEXTURE : screenTexture), (pose, buffer) -> {
+		if (dark) {
+			// Screen off: black glass with the same rounded corners as the lit screen texture (a plain quad would show square corners).
+			collector.order(screenOrder).submitCustomGeometry(poseStack, RenderTypes.text(PhoneDisplay.BODY_TEXTURE), (pose, buffer) -> roundedGlass(pose, buffer, hw, PhoneOS.FACE_R / PhoneOS.FACE_H, SURFACE_GAP, 0xFF0A0A0C, LightCoordsUtil.FULL_BRIGHT));
+			return;
+		}
+		collector.order(screenOrder).submitCustomGeometry(poseStack, RenderTypes.text(screenTexture), (pose, buffer) -> {
 			int light = LightCoordsUtil.FULL_BRIGHT;
-			float u0 = dark ? 0.5f : 0f, u1 = dark ? 0.5f : 1f, v0 = dark ? 0.5f : 0f, v1 = dark ? 0.5f : 1f;
-			buffer.addVertex(pose, -hw, -0.5f, SURFACE_GAP).setColor(screenColor).setUv(u0, v1).setLight(light);
-			buffer.addVertex(pose, hw, -0.5f, SURFACE_GAP).setColor(screenColor).setUv(u1, v1).setLight(light);
-			buffer.addVertex(pose, hw, 0.5f, SURFACE_GAP).setColor(screenColor).setUv(u1, v0).setLight(light);
-			buffer.addVertex(pose, -hw, 0.5f, SURFACE_GAP).setColor(screenColor).setUv(u0, v0).setLight(light);
+			buffer.addVertex(pose, -hw, -0.5f, SURFACE_GAP).setColor(0xFFFFFFFF).setUv(0f, 1f).setLight(light);
+			buffer.addVertex(pose, hw, -0.5f, SURFACE_GAP).setColor(0xFFFFFFFF).setUv(1f, 1f).setLight(light);
+			buffer.addVertex(pose, hw, 0.5f, SURFACE_GAP).setColor(0xFFFFFFFF).setUv(1f, 0f).setLight(light);
+			buffer.addVertex(pose, -hw, 0.5f, SURFACE_GAP).setColor(0xFFFFFFFF).setUv(0f, 0f).setLight(light);
 		});
 	}
 
@@ -281,6 +284,30 @@ public final class PhoneHandRenderer {
 	 * O clipe tocando (1.6): o quadro numa textura própria, logo atrás da tela, no lugar do furo que o PhoneOS abriu na imagem dela
 	 * ({@link PhoneOS.VideoSurface}). Enquanto a textura não tem um quadro deste clipe, preto (como o fundo do vídeo na imagem).
 	 */
+	/** A rounded rectangle (half width hw, height 1, corner radius r) as quads: trapezoid strips through each rounded band. */
+	private static void roundedGlass(PoseStack.Pose pose, VertexConsumer buffer, float hw, float r, float z, int color, int light) {
+		final int n = 8;
+		float[] ys = new float[n + 1], xs = new float[n + 1];
+		for (int k = 0; k <= n; k++) {
+			double a = Math.PI / 2 * (1 - k / (double) n);
+			ys[k] = 0.5f - r + r * (float) Math.sin(a);
+			xs[k] = hw - r + r * (float) Math.cos(a);
+		}
+		for (int k = 0; k < n; k++) {
+			quad(pose, buffer, xs[k + 1], ys[k + 1], xs[k], ys[k], z, color, light);
+			quad(pose, buffer, xs[k], -ys[k], xs[k + 1], -ys[k + 1], z, color, light);
+		}
+		quad(pose, buffer, hw, -(0.5f - r), hw, 0.5f - r, z, color, light);
+	}
+
+	/** One quad facing +z: bottom edge at yb with half width xb, top edge at yt with half width xt. */
+	private static void quad(PoseStack.Pose pose, VertexConsumer buffer, float xb, float yb, float xt, float yt, float z, int color, int light) {
+		buffer.addVertex(pose, -xb, yb, z).setColor(color).setUv(0.5f, 0.5f).setLight(light);
+		buffer.addVertex(pose, xb, yb, z).setColor(color).setUv(0.5f, 0.5f).setLight(light);
+		buffer.addVertex(pose, xt, yt, z).setColor(color).setUv(0.5f, 0.5f).setLight(light);
+		buffer.addVertex(pose, -xt, yt, z).setColor(color).setUv(0.5f, 0.5f).setLight(light);
+	}
+
 	/** Quanto o vídeo passa da borda do furo, por baixo da tela (pontos da face). */
 	private static final float VIDEO_BLEED = 1f;
 
@@ -295,11 +322,12 @@ public final class PhoneHandRenderer {
 		float unit = 1f / PhoneOS.FACE_H;
 		float x0 = (v.x() - pad) * unit - hw, x1 = (v.x() + v.w() + pad) * unit - hw;
 		float y0 = 0.5f - (v.y() - pad) * unit, y1 = 0.5f - (v.y() + v.h() + pad) * unit;
-		boolean ready = display.videoReady(v);
+		boolean web = v.clipId() == PhoneOS.WEB_SURFACE;
+		boolean ready = web ? PhoneDisplay.webReady.getAsBoolean() : display.videoReady(v);
 		float du = (v.u1() - v.u0()) / v.w() * pad, dv = (v.v1() - v.v0()) / v.h() * pad;
 		float u0 = ready ? v.u0() - du : 0.5f, u1 = ready ? v.u1() + du : 0.5f, v0 = ready ? v.v0() - dv : 0.5f, v1 = ready ? v.v1() + dv : 0.5f;
-		int color = ready ? 0xFFFFFFFF : 0xFF000000;
-		collector.order(ORDER_VIDEO).submitCustomGeometry(poseStack, RenderTypes.text(ready ? PhoneDisplay.VIDEO_TEXTURE : PhoneDisplay.BODY_TEXTURE),
+		int color = ready || web ? 0xFFFFFFFF : 0xFF000000;
+		collector.order(ORDER_VIDEO).submitCustomGeometry(poseStack, RenderTypes.text(!ready ? PhoneDisplay.BODY_TEXTURE : web ? PhoneDisplay.WEB_TEXTURE : PhoneDisplay.VIDEO_TEXTURE),
 			(pose, buffer) -> {
 				int light = LightCoordsUtil.FULL_BRIGHT;
 				float z = SURFACE_GAP * 0.5f;

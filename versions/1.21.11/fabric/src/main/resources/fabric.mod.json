@@ -5,6 +5,7 @@
 	"name": "Migzu's HandyPhone",
 	"description": "A real phone in Minecraft: messages, photos, location, calls and more.",
 	"authors": ["Migzu"],
+	"contributors": ["XTor (editor)"],
 	"license": "All-Rights-Reserved",
 	"icon": "assets/handyphone/icon.png",
 	"environment": "*",
@@ -23,6 +24,7 @@
 		"fabric-api": "*"
 	},
 	"suggests": {
-		"voicechat": "*"
+		"voicechat": "*",
+		"mcef-modern": "*"
 	}
 }

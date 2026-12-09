@@ -112,6 +112,7 @@ final class AboutApp extends AppContent {
 		float rx = x + MARGIN, rw = w - 2 * MARGIN, top = ry + 12f;
 		String[][] rows = {
 			{null, Lang.t("handyphone.settings.about.author")},
+			{null, Lang.t("handyphone.settings.about.editor")},
 			{null, Lang.t("handyphone.settings.about.font")},
 			{MODRINTH, "Modrinth"},
 			{CURSEFORGE, "CurseForge"},

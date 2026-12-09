@@ -250,6 +250,7 @@ public final class LocationService {
 			activeTiles.installed(), rendered, rendered ? info.maxZoom() : -1, state.dimension, state.epoch,
 			config().liveLocationEnabled, config().locationMessagesEnabled, config().maxSavedPlaces
 		));
+		PhoneService.send(player, new PhonePayloads.ExtrasInfo(config().exploredMapEnabled, config().musicNearbyEnabled && VoiceStatus.serverReady()));
 	}
 
 	private static void tileUnavailable(PhonePlayer player, PhonePayloads.TileGet p, int reason) {
