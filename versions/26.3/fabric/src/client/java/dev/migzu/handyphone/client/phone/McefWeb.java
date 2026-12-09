@@ -303,6 +303,7 @@ public final class McefWeb implements PhoneWeb {
 			closeNow();
 			return;
 		}
+		freshTexture(browser);
 		boolean nowReady = browser.getTextureView() != null;
 		String nowUrl = browser.getCefBrowser().getURL();
 		nowUrl = nowUrl == null ? "" : nowUrl;
@@ -315,6 +316,37 @@ public final class McefWeb implements PhoneWeb {
 			synchronized (os) {
 				os.markDirty();
 			}
+		}
+	}
+
+	/** The MCEF texture last cleared (MCEF makes a new one whenever the page changes size). */
+	private GpuTexture clearedTexture;
+	private static java.lang.reflect.Method invalidate;
+
+	/**
+	 * A texture MCEF just made holds whatever was in video memory before (on some drivers, pieces of the game's own textures) until Chromium
+	 * repaints all of it, and Chromium may only send the changed part. So a new one is cleared to white and a full repaint is asked for.
+	 */
+	private void freshTexture(MCEFBrowser b) {
+		GpuTexture texture = b.getTexture();
+		if (texture == null || texture == clearedTexture || texture.isClosed()) {
+			return;
+		}
+		clearedTexture = texture;
+		try {
+			RenderSystem.getDevice().createCommandEncoder().clearColorTexture(texture, new org.joml.Vector4f(1, 1, 1, 1));
+		} catch (RuntimeException e) {
+			HandyPhone.LOGGER.warn("HandyPhone: couldn't clear the browser texture", e);
+		}
+		try {
+			if (invalidate == null) {
+				invalidate = Class.forName("org.cef.browser.CefBrowser_N", false, b.getCefBrowser().getClass().getClassLoader()).getDeclaredMethod("invalidate");
+				invalidate.setAccessible(true);
+			}
+			invalidate.invoke(b.getCefBrowser());
+		} catch (ReflectiveOperationException | RuntimeException e) {
+			// Older JCEF: a resize to the same size also repaints everything on most builds.
+			b.resize(width, height);
 		}
 	}
 
@@ -333,7 +365,9 @@ public final class McefWeb implements PhoneWeb {
 		@Override
 		public GpuTextureView getTextureView() {
 			MCEFBrowser b = browser;
-			return b != null ? b.getTextureView() : null;
+			GpuTextureView view = b != null ? b.getTextureView() : null;
+			// A view MCEF already closed (it was just replaced) must never be drawn: its texture may belong to something else now.
+			return view != null && !view.isClosed() ? view : null;
 		}
 
 		@Override

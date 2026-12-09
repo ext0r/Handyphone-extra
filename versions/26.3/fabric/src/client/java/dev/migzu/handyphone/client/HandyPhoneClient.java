@@ -27,6 +27,10 @@ public class HandyPhoneClient implements ClientModInitializer {
 
 	@Override
 	public void onInitializeClient() {
+		dev.migzu.handyphone.update.Updater.startClient(
+			net.fabricmc.loader.api.FabricLoader.getInstance().getModContainer(HandyPhone.MOD_ID).flatMap(c -> c.getOrigin().getPaths().stream().findFirst()).orElse(null),
+			net.fabricmc.loader.api.FabricLoader.getInstance().getConfigDir().resolve("hphone-ex-update.properties"), "-fabric-26.3.jar", "fabric.mod.json",
+			HandyPhone.LOGGER::info);
 		// O item do celular só vai à aba criativa onde o servidor o conhece: partida local ou servidor Fabric (com o mod). No plugin Paper (marca
 		// "Paper") ele cairia a conexão ao ser pego; marca desconhecida (proxy) = esconde, o que nunca faz mal (o item não serve para nada).
 		dev.migzu.handyphone.HandyPhone.creativeTabVisible = () -> {

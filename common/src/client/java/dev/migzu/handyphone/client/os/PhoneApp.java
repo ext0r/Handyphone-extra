@@ -39,7 +39,7 @@ final class PhoneApp extends AppContent {
 		if (video) {
 			os.startVideoCall(number);
 		} else {
-			dial(os, number);
+			os.startCall(number);
 		}
 	}
 

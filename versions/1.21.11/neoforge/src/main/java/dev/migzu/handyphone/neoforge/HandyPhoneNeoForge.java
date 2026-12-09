@@ -22,6 +22,9 @@ public final class HandyPhoneNeoForge {
 		NeoServer.register(NeoForge.EVENT_BUS);
 		NeoForge.EVENT_BUS.addListener(NeoCommands::register);
 		if (FMLEnvironment.getDist().isClient()) {
+			dev.migzu.handyphone.update.Updater.startClient(ModList.get().getModFileById(HandyPhoneCore.MOD_ID).getFile().getFilePath(),
+				net.neoforged.fml.loading.FMLPaths.CONFIGDIR.get().resolve("hphone-ex-update.properties"), "-neoforge-1.21.11.jar",
+				"META-INF/neoforge.mods.toml", HandyPhoneCore.LOGGER::info);
 			dev.migzu.handyphone.neoforge.client.HandyPhoneNeoClient.init(modBus, NeoForge.EVENT_BUS);
 		}
 		HandyPhoneCore.LOGGER.info("HandyPhone loaded (NeoForge)");

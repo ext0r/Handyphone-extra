@@ -34,6 +34,16 @@ public final class HandyPhonePlugin extends JavaPlugin {
 		}
 		// Normalmente o ServerLoadEvent já sobe o serviço; se o plugin foi ligado com o servidor no ar (PlugMan), o evento não vem de novo: sobe no próximo tick.
 		getServer().getScheduler().runTask(this, this::startService);
+		// HPhone-EX auto update: the new jar goes to the server's update folder under this jar's name; the server swaps it in on restart.
+		java.nio.file.Path jar = getFile().toPath();
+		java.nio.file.Path updates = getServer().getUpdateFolderFile().toPath();
+		dev.migzu.handyphone.update.Updater.checkAsync(getDataFolder().toPath().resolve("hphone-ex-update.properties"),
+			"-paper-" + getServer().getMinecraftVersion() + ".jar", "plugin.yml", (downloaded, name, version) -> {
+				java.nio.file.Files.createDirectories(updates);
+				java.nio.file.Path target = updates.resolve(jar.getFileName());
+				java.nio.file.Files.copy(downloaded, target, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+				return target;
+			}, line -> getLogger().info(line));
 		HandyPhoneCore.LOGGER.info("HandyPhone (Paper) enabled");
 	}
 

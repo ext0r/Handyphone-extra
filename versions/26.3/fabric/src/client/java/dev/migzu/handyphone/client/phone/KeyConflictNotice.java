@@ -23,7 +23,15 @@ public final class KeyConflictNotice {
 	}
 
 	/** Chamado ao conectar num mundo ou servidor. */
+	private static boolean updateTold;
+
 	public static void onJoin() {
+		dev.migzu.handyphone.update.Updater.Result update = dev.migzu.handyphone.update.Updater.downloaded();
+		if (update != null && !updateTold && Minecraft.getInstance().player != null) {
+			updateTold = true;
+			Minecraft.getInstance().player.sendSystemMessage(Component.translatable("handyphone.update.ready", update.version())
+				.withStyle(ChatFormatting.GREEN));
+		}
 		countdown = DELAY_TICKS;
 	}
 
