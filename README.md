@@ -32,9 +32,12 @@ HPhone-EX also builds upon the original HandyPhone functionality:
 
 The appropriate HPhone-EX build must be installed on every player's client.
 
-Supported versions and loaders:
+**Supported Minecraft versions and loaders:**
 
-- Fabric 26.3, And 1.21.11 (Fabric API REQUIRED)
+- Minecraft **26.3** — Fabric (Fabric API required)
+- Minecraft **1.21.11** — Fabric (Fabric API required)
+- Both Versions require the server to be on **Paper/Purpur**
+- Both Versions Require Fabric Loader **0.19.5+**
 
 **Server requirements:**
 
@@ -45,7 +48,7 @@ Supported versions and loaders:
 
 - Simple Voice Chat for voice communication.
 - squaremap for real map terrain.
-- Sodium and Iris are supported. Oculus and Embeddium are supported on Forge.
+- Sodium and Iris are supported.
 
 ## Source Layout
 
