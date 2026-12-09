@@ -1,41 +1,88 @@
-# Migzu's HandyPhone
+# HPhone-EX
 
-**Migzu's HandyPhone is a Minecraft mod (Fabric 26.3, 1.21.11, 1.21.1 and 1.20.1, NeoForge 1.21.11 and 1.21.1, and Forge 1.20.1) that adds a working smartphone to multiplayer servers:**
-texting, group chats, photos and video clips, maps with directions and voice calls (as a Simple Voice Chat addon). Press **Z** and the phone comes out in your hand.
+**HPhone-EX** is an enhanced fork of [Migzu's HandyPhone](https://www.curseforge.com/minecraft/mc-mods/handyphone), built to take the Minecraft smartphone experience further.
 
-**Download:** [CurseForge](https://www.curseforge.com/minecraft/mc-mods/handyphone) (Modrinth: [modrinth.com/mod/handyphone](https://modrinth.com/mod/handyphone), under review). **Server guide:** [wiki](../../wiki). **Bugs and ideas:** open an [issue](../../issues).
+HPhone-EX expands the original phone with improved communication, better camera performance, browser support, social features, and performance optimizations.
+
+From video calls to browsing the web, HPhone-EX aims to make your in-game phone feel like an actual smartphone — without requiring a high-end computer.
+
+## What's New in HPhone-EX?
+
+- **Video Calls:** Go beyond traditional voice calls and communicate face-to-face with other players.
+- **Improved Camera Performance:** Better camera performance for a smoother photography and video experience.
+- **Social Media Platforms:** Bring social media functionality directly into your Minecraft phone.
+- **Chromium Browser Support:** Browse the web through Chromium-powered browser integration using MCEF.
+- **Optimized Performance:** Smoother gameplay and phone functionality, with a focus on budget and lower-end computers.
 
 ## Features
-- **Messages and groups:** every player gets a phone number; text anyone on the server, create group chats, save contacts, get notifications,
-  and receive messages sent while you were offline.
-- **Camera and gallery:** take photos without your hand or the HUD, keep them in a gallery and send them in any chat; drag an image from your
-  computer or paste it with Ctrl+V.
-- **Video clips:** record clips with the game's sound (and nearby voices with Simple Voice Chat), send them in chats or post them on scroll.in.
-- **scroll.in:** a shared photo and clip feed for the whole server, with likes, comments and moderation.
-- **Map and directions:** see where you are, send your location or a dropped pin, share your live location (15 min, 1 h or 8 h), save places,
-  and tap "Go here" to follow an arrow and a beam of light. With squaremap on the server, the map shows the real terrain.
-- **Voice calls:** with Simple Voice Chat, call any player or a whole group, from anywhere and across dimensions.
-- **Four styles:** Classic (2009), Aero (2012), Minimal (2016) and Modern, each with its own sounds.
-- **Six languages:** English, Portuguese, Spanish, French, German and Russian.
-- **For server owners:** the server stores everything, moderation commands (`/handyphone mute`, `unmute`, `info`, `wipe`), anti-spam limits,
-  blocking, and a config file to turn features on or off. Messages are not encrypted: the server owner can read them.
+
+HPhone-EX also builds upon the original HandyPhone functionality:
+
+- **Messages and Groups:** Every player gets a phone number. Text other players, create group chats, save contacts, receive notifications, and receive messages sent while offline.
+- **Camera and Gallery:** Take photos without your hand or HUD appearing, save them to your gallery, and share them in chats. Drag images from your computer or paste them using Ctrl+V.
+- **Video Clips:** Record clips with in-game audio and nearby voices through Simple Voice Chat. Share clips in chats or post them on scroll.in.
+- **scroll.in:** A shared photo and video feed for the entire server, with likes, comments, and moderation.
+- **Maps and Directions:** View your location, send locations or dropped pins, share live locations, save places, and navigate using directional indicators. With squaremap installed on the server, maps can display real terrain.
+- **Voice and Video Communication:** Communicate with other players through voice and video calling.
+- **Custom Themes:** Choose between Classic (2009), Aero (2012), Minimal (2016), and Modern styles, each with its own sounds.
+- **Multiple Languages:** English, Portuguese, Spanish, French, German, and Russian.
+- **Server Administration:** Server-side data storage, moderation commands (`/handyphone mute`, `unmute`, `info`, `wipe`), anti-spam limits, blocking, and configurable features.
 
 ## Requirements
-The mod for your version and loader on every player's client: **Fabric 26.3, 1.21.11, 1.21.1 or 1.20.1** (with Fabric API), **NeoForge 1.21.11 or 1.21.1** or **Forge 1.20.1**.
-Server: the same mod on the same version and loader, **or, on 26.3, a Paper server with the HandyPhone plugin** (`paper/`).
-Optional: Simple Voice Chat (calls) and squaremap (map terrain). Works with Sodium and Iris (Oculus and Embeddium on Forge).
 
-## Source layout
-`common/` is shared by every version (server, network, phone screens); `paper/` is the Paper 26.3 plugin; each Minecraft version lives in
-`versions/<version>/`, with `mc/` (client code for that game version) and one folder per loader.
+The appropriate HPhone-EX build must be installed on every player's client.
+
+Supported versions and loaders:
+
+- Fabric 26.3, And 1.21.11 (Fabric API REQUIRED)
+
+**Server requirements:**
+
+- The same mod installed on the server using the matching Minecraft version and loader.
+- Alternatively, on Minecraft 26.3, a Paper server can use the HandyPhone plugin included in `paper/`.
+
+**Optional integrations:**
+
+- Simple Voice Chat for voice communication.
+- squaremap for real map terrain.
+- Sodium and Iris are supported. Oculus and Embeddium are supported on Forge.
+
+## Source Layout
+
+- `common/` – Shared code used across Minecraft versions, including server functionality, networking, and phone screens.
+- `paper/` – Paper 26.3 server plugin.
+- `versions/` – Version-specific implementations and loader configurations.
+
+Each Minecraft version has its own `mc/` directory and loader-specific folders.
 
 ## Translations
-Spanish, French, German and Russian were translated with AI and still need native speakers. Found a mistake? See
-[TRANSLATING.md](TRANSLATING.md): an issue is enough, no coding needed.
 
-## Source code
-The source of each release is here to read: to check what the mod does on your server, learn from it, report bugs or make content that
-works with it. **This is not open source.** The code, assets and name are All Rights Reserved, see [LICENSE](LICENSE): forks, ports,
-re-uploads and mods built from this code are not allowed and will be taken down. Each release is one commit tagged with its version.
+HPhone-EX currently includes:
 
-*Not an official Minecraft product. Not approved by or associated with Mojang or Microsoft.*
+- English
+- Portuguese
+- Spanish
+- French
+- German
+- Russian
+
+Some translations were originally AI-assisted and may need improvements from native speakers. If you find a mistake, contributions and reports are welcome.
+
+## Credits and Original Project
+
+HPhone-EX is an unofficial fork of **Migzu's HandyPhone**.
+
+The original project was created by **Migzu**, whose work provides the foundation for HPhone-EX. HPhone-EX builds upon that foundation with additional features, modifications, and performance improvements.
+
+- **Original Project:** [Migzu's HandyPhone on CurseForge](https://www.curseforge.com/minecraft/mc-mods/handyphone)
+- **Original Modrinth Page:** [HandyPhone](https://modrinth.com/mod/handyphone)
+
+Please distinguish HPhone-EX modifications from the original HandyPhone project.
+
+## License and Disclaimer
+
+HPhone-EX is an unofficial project and is not affiliated with, endorsed by, or officially supported by Migzu.
+
+The original HandyPhone README states that its code, assets, and name are All Rights Reserved and that forks and redistributions are not permitted. Please review the original [LICENSE](LICENSE) and obtain any required permissions before distributing this fork or its modifications.
+
+HPhone-EX is not an official Minecraft product and is not approved by or associated with Mojang or Microsoft.
