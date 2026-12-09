@@ -1631,21 +1631,142 @@ public final class PhonePayloads {
 	 * already loaded, when the server has no squaremap. {@code musicNearby}: music from the phone's MP3 player may be heard by nearby
 	 * players (Simple Voice Chat is running and the server allows it).
 	 */
-	public record ExtrasInfo(boolean exploredMap, boolean musicNearby) implements Payload {
+	public record ExtrasInfo(boolean exploredMap, boolean musicNearby, boolean callSounds, boolean callRecording) implements Payload {
 		public static final PacketType<ExtrasInfo> TYPE = PacketType.of("extras_info", ExtrasInfo::new);
 
 		private ExtrasInfo(PhoneBuf buf) {
-			this(buf.readBoolean(), buf.readBoolean());
+			this(buf.readBoolean(), buf.readBoolean(), buf.readBoolean(), buf.readBoolean());
 		}
 
 		@Override
 		public void write(PhoneBuf buf) {
 			buf.writeBoolean(exploredMap);
 			buf.writeBoolean(musicNearby);
+			buf.writeBoolean(callSounds);
+			buf.writeBoolean(callRecording);
 		}
 
 		@Override
 		public PacketType<ExtrasInfo> type() {
+			return TYPE;
+		}
+	}
+
+	/** FaceTime surroundings: at most this many game sounds per packet; sound ids and categories are short. */
+	public static final int MAX_CALL_SOUNDS = 16, MAX_SOUND_ID = 100, MAX_SOUND_SOURCE = 16;
+
+	/**
+	 * One game sound heard by a FaceTime caller: the sound event ({@code minecraft:entity.zombie.ambient}), its category name, and how loud
+	 * (0..255, already lowered with distance) and how high (pitch × 100) it was.
+	 */
+	public record CallSound(String sound, String source, int volume, int pitch) {
+		static CallSound read(PhoneBuf buf) {
+			return new CallSound(buf.readUtf(MAX_SOUND_ID), buf.readUtf(MAX_SOUND_SOURCE), buf.readByte() & 0xFF, buf.readByte() & 0xFF);
+		}
+
+		void write(PhoneBuf buf) {
+			buf.writeUtf(sound, MAX_SOUND_ID);
+			buf.writeUtf(source, MAX_SOUND_SOURCE);
+			buf.writeByte(volume);
+			buf.writeByte(pitch);
+		}
+
+		static List<CallSound> readList(PhoneBuf buf) {
+			int n = buf.readVarInt();
+			if (n < 1 || n > MAX_CALL_SOUNDS) {
+				throw new IllegalArgumentException("bad call sound count " + n);
+			}
+			List<CallSound> list = new java.util.ArrayList<>(n);
+			for (int i = 0; i < n; i++) {
+				list.add(read(buf));
+			}
+			return List.copyOf(list);
+		}
+
+		static void writeList(PhoneBuf buf, List<CallSound> list) {
+			buf.writeVarInt(list.size());
+			for (CallSound s : list) {
+				s.write(buf);
+			}
+		}
+	}
+
+	/** FaceTime, client to server: game sounds around this caller in call {@code id}, for the others to hear. Relayed, never stored. */
+	public record CallSounds(long id, List<CallSound> sounds) implements Payload {
+		public static final PacketType<CallSounds> TYPE = PacketType.of("call_sounds", CallSounds::new);
+
+		private CallSounds(PhoneBuf buf) {
+			this(buf.readVarLong(), CallSound.readList(buf));
+		}
+
+		@Override
+		public void write(PhoneBuf buf) {
+			buf.writeVarLong(id);
+			CallSound.writeList(buf, sounds);
+		}
+
+		@Override
+		public PacketType<CallSounds> type() {
+			return TYPE;
+		}
+	}
+
+	/** FaceTime, server to client: game sounds around {@code number}. */
+	public record CallSoundsFrom(String number, List<CallSound> sounds) implements Payload {
+		public static final PacketType<CallSoundsFrom> TYPE = PacketType.of("call_sounds_from", CallSoundsFrom::new);
+
+		private CallSoundsFrom(PhoneBuf buf) {
+			this(buf.readUtf(MAX_NUMBER), CallSound.readList(buf));
+		}
+
+		@Override
+		public void write(PhoneBuf buf) {
+			buf.writeUtf(number, MAX_NUMBER);
+			CallSound.writeList(buf, sounds);
+		}
+
+		@Override
+		public PacketType<CallSoundsFrom> type() {
+			return TYPE;
+		}
+	}
+
+	/** FaceTime, client to server: this caller started or stopped recording call {@code id} (everyone in the call is told). */
+	public record CallRecord(long id, boolean on) implements Payload {
+		public static final PacketType<CallRecord> TYPE = PacketType.of("call_record", CallRecord::new);
+
+		private CallRecord(PhoneBuf buf) {
+			this(buf.readVarLong(), buf.readBoolean());
+		}
+
+		@Override
+		public void write(PhoneBuf buf) {
+			buf.writeVarLong(id);
+			buf.writeBoolean(on);
+		}
+
+		@Override
+		public PacketType<CallRecord> type() {
+			return TYPE;
+		}
+	}
+
+	/** FaceTime, server to client: {@code number} is recording the call now (or stopped). */
+	public record CallRecording(String number, boolean on) implements Payload {
+		public static final PacketType<CallRecording> TYPE = PacketType.of("call_recording", CallRecording::new);
+
+		private CallRecording(PhoneBuf buf) {
+			this(buf.readUtf(MAX_NUMBER), buf.readBoolean());
+		}
+
+		@Override
+		public void write(PhoneBuf buf) {
+			buf.writeUtf(number, MAX_NUMBER);
+			buf.writeBoolean(on);
+		}
+
+		@Override
+		public PacketType<CallRecording> type() {
 			return TYPE;
 		}
 	}
@@ -2427,7 +2548,9 @@ public final class PhonePayloads {
 		ConvLastClips.TYPE,
 		VideoInfo.TYPE,
 		CallVideoFrame.TYPE,
-		ExtrasInfo.TYPE
+		ExtrasInfo.TYPE,
+		CallSoundsFrom.TYPE,
+		CallRecording.TYPE
 	);
 
 	/** Pacotes do celular para o servidor, na ordem em que a plataforma os registra. */
@@ -2483,7 +2606,9 @@ public final class PhonePayloads {
 		ClipUploadBegin.TYPE,
 		ClipGet.TYPE,
 		CallVideo.TYPE,
-		MusicAudio.TYPE
+		MusicAudio.TYPE,
+		CallSounds.TYPE,
+		CallRecord.TYPE
 	);
 
 	/** Um pacote do celular: sabe o próprio tipo e se escreve no formato do jogo. */

@@ -90,6 +90,7 @@ public final class HandyPhoneMc {
 		CallAudio.tick(mc);
 		PhoneWorldModel.tick(mc);
 		dev.migzu.handyphone.client.phone.ExploredMapScanner.tick(mc);
+		dev.migzu.handyphone.client.phone.CallSounds.tick(mc);
 		PhoneLens.tick(mc);
 		KeyConflictNotice.tick(mc);
 		// Sem tela aberta, a tecla puxa o celular para a mão (câmera livre, roda no destaque) ou, já na mão, o guarda.

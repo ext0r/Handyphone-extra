@@ -1,6 +1,7 @@
 package dev.migzu.handyphone.client.clip;
 
 import de.maxhenkel.voicechat.api.Position;
+import dev.migzu.handyphone.client.os.CallRecorder;
 import de.maxhenkel.voicechat.api.events.ClientReceiveSoundEvent;
 import de.maxhenkel.voicechat.api.events.ClientSoundEvent;
 import de.maxhenkel.voicechat.api.events.EventRegistration;
@@ -20,10 +21,32 @@ public final class ClipVoicePlugin {
 		if (loader.getResource("net/minecraft/client/Minecraft.class") == null && loader.getResource("net/minecraft/class_310.class") == null) {
 			return;
 		}
-		registration.registerEvent(ClientSoundEvent.class, event -> ClipVoice.onMicrophone(event.getRawAudio()));
-		registration.registerEvent(ClientReceiveSoundEvent.EntitySound.class,
-			event -> ClipVoice.onEntity(event.getId(), event.getEntityId(), event.getRawAudio(), event.getDistance()));
+		registration.registerEvent(ClientSoundEvent.class, event -> {
+			ClipVoice.onMicrophone(event.getRawAudio());
+			CallRecorder call = CallRecorder.active();
+			if (call != null && call.micOn()) {
+				call.voice("mic", event.getRawAudio(), 1f);
+			}
+		});
+		registration.registerEvent(ClientReceiveSoundEvent.EntitySound.class, event -> {
+			ClipVoice.onEntity(event.getId(), event.getEntityId(), event.getRawAudio(), event.getDistance());
+			CallRecorder call = CallRecorder.active();
+			if (call != null) {
+				call.voice(event.getId(), event.getRawAudio(), 0.6f);
+			}
+		});
+		// FaceTime recording (everyone in the call is shown it): the call's voices, and only those (not voice-chat groups).
+		registration.registerEvent(ClientReceiveSoundEvent.StaticSound.class, event -> {
+			CallRecorder call = CallRecorder.active();
+			if (call != null && call.callChannel(event.getId())) {
+				call.voice(event.getId(), event.getRawAudio(), 1f);
+			}
+		});
 		registration.registerEvent(ClientReceiveSoundEvent.LocationalSound.class, event -> {
+			CallRecorder call = CallRecorder.active();
+			if (call != null) {
+				call.voice(event.getId(), event.getRawAudio(), 0.6f);
+			}
 			Position p = event.getPosition();
 			ClipVoice.onLocational(event.getId(), p.getX(), p.getY(), p.getZ(), event.getRawAudio(), event.getDistance());
 		});

@@ -38,6 +38,8 @@ public final class VoiceLink implements VoicechatPlugin {
 	static final String CATEGORY = "handyphone_calls";
 	/** Volume bar "Phone music": music other players play near you. */
 	static final String MUSIC_CATEGORY = "handyphone_music";
+	/** Volume bar "Call background": voices near the person you FaceTime with. */
+	static final String BACKGROUND_CATEGORY = "handyphone_bg";
 	/** Quantos blocos de alcance o sussurro tem se a configuração do SVC não disser (o padrão dele é metade). */
 	private static final String WHISPER_KEY = "whisper_distance";
 
@@ -121,6 +123,16 @@ public final class VoiceLink implements VoicechatPlugin {
 		} catch (RuntimeException e) {
 			HandyPhoneCore.LOGGER.warn("HandyPhone: couldn't register the phone music volume category", e);
 		}
+		try {
+			api.registerVolumeCategory(api.volumeCategoryBuilder()
+				.setId(BACKGROUND_CATEGORY)
+				.setName("Call background")
+				.setDescription("Voices near the people you FaceTime with")
+				.setIcon(phoneIcon())
+				.build());
+		} catch (RuntimeException e) {
+			HandyPhoneCore.LOGGER.warn("HandyPhone: couldn't register the call background volume category", e);
+		}
 		VoiceStatus.setMusicSink(new Music(api));
 		VoiceStatus.serverStarted();
 	}
@@ -197,13 +209,20 @@ public final class VoiceLink implements VoicechatPlugin {
 			UUID speaker = senderConnection.getPlayer().getUuid();
 			VoiceRouting.Snapshot snapshot = VoiceStatus.snapshot();
 			// A saída mais comum (e mais barata): quase todo pacote de voz do servidor é de quem não está em ligação.
-			if (!snapshot.listeners().containsKey(speaker)) {
+			boolean inCall = snapshot.listeners().containsKey(speaker);
+			if (!inCall && snapshot.background().isEmpty()) {
 				return;
 			}
 			VoicechatServerApi api = event.getVoicechat();
 			MicrophonePacket packet = event.getPacket();
 			double voiceDistance = api.getVoiceChatDistance();
 			double whisper = Double.isNaN(whisperDistance) ? voiceDistance / 2 : whisperDistance;
+			if (!snapshot.background().isEmpty()) {
+				relayBackground(api, senderConnection, speaker, packet, snapshot, packet.isWhispering() ? whisper : voiceDistance);
+			}
+			if (!inCall) {
+				return;
+			}
 			List<UUID> targets = VoiceRouting.recipients(
 				snapshot, speaker, packet.isWhispering(), voiceDistance, whisper, echo, (from, to) -> proximity(api, senderConnection, to)
 			);
@@ -229,6 +248,69 @@ public final class VoiceLink implements VoicechatPlugin {
 				HandyPhoneCore.LOGGER.error("HandyPhone: error while relaying call voice (further identical errors won't be logged)", t);
 			}
 		}
+	}
+
+	/**
+	 * FaceTime surroundings: a player speaking near someone whose camera is on in a call is also heard, through the phone, by the others in
+	 * that call. Not when they already hear the speaker (same call, or close enough for proximity), not across blocks, not muted speakers.
+	 */
+	private static void relayBackground(VoicechatServerApi api, VoicechatConnection from, UUID speaker, MicrophonePacket packet,
+		VoiceRouting.Snapshot snapshot, double reach) {
+		if (snapshot.muted().contains(speaker)) {
+			return;
+		}
+		de.maxhenkel.voicechat.api.ServerPlayer sp = from.getPlayer();
+		List<UUID> ownCall = snapshot.listeners().getOrDefault(speaker, List.of());
+		java.util.Set<UUID> targets = null;
+		for (java.util.Map.Entry<UUID, List<UUID>> e : snapshot.background().entrySet()) {
+			UUID caller = e.getKey();
+			if (caller.equals(speaker) || !near(sp, api.getConnectionOf(caller), reach)) {
+				continue;
+			}
+			for (UUID listener : e.getValue()) {
+				java.util.Set<UUID> blocked = snapshot.blocks().get(listener);
+				if (listener.equals(speaker) || ownCall.contains(listener) || (blocked != null && blocked.contains(speaker))) {
+					continue;
+				}
+				VoicechatConnection to = api.getConnectionOf(listener);
+				// Already hears the speaker by proximity (or in the same SVC group): nothing to add.
+				if (proximity(api, from, listener) == VoiceRouting.Proximity.NEVER
+					|| (proximity(api, from, listener) == VoiceRouting.Proximity.NORMAL && near(sp, to, reach))) {
+					continue;
+				}
+				if (targets == null) {
+					targets = new java.util.HashSet<>();
+				}
+				targets.add(listener);
+			}
+		}
+		if (targets == null) {
+			return;
+		}
+		StaticSoundPacket.Builder<?> builder = packet.staticSoundPacketBuilder();
+		builder.channelId(UUID.nameUUIDFromBytes(("handyphone-callbg:" + speaker).getBytes(StandardCharsets.UTF_8)));
+		builder.category(BACKGROUND_CATEGORY);
+		StaticSoundPacket out = builder.build();
+		for (UUID target : targets) {
+			VoicechatConnection connection = api.getConnectionOf(target);
+			if (connection != null && connection.isConnected() && !connection.isDisabled()) {
+				api.sendStaticSoundPacketTo(connection, out);
+			}
+		}
+	}
+
+	/** Same world and within {@code reach} blocks. */
+	private static boolean near(de.maxhenkel.voicechat.api.ServerPlayer a, VoicechatConnection other, double reach) {
+		if (a == null || other == null || other.getPlayer() == null) {
+			return false;
+		}
+		de.maxhenkel.voicechat.api.ServerPlayer b = other.getPlayer();
+		if (!java.util.Objects.equals(a.getServerLevel().getServerLevel(), b.getServerLevel().getServerLevel())) {
+			return false;
+		}
+		de.maxhenkel.voicechat.api.Position p = a.getPosition(), q = b.getPosition();
+		double dx = p.getX() - q.getX(), dy = p.getY() - q.getY(), dz = p.getZ() - q.getZ();
+		return dx * dx + dy * dy + dz * dz <= reach * reach;
 	}
 
 	/**

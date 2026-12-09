@@ -64,6 +64,13 @@ public final class CallService {
 		long accumulatedMs;
 		/** O toque nunca chegou (bloqueou quem liga, offline, sem o mod, ou saiu do jogo tocando): só o prazo decide. */
 		boolean fake;
+		/** FaceTime: the camera is on (last frame was a picture, not "camera off"); only then are the surroundings sent. */
+		boolean video;
+		/** FaceTime: this person is recording the call (everyone else sees a badge). */
+		boolean recording;
+		/** Game sounds relayed in the current one-second window (rate limit). */
+		long soundWindow;
+		int soundCount;
 
 		Participant(Status status) {
 			this.status = status;
@@ -473,6 +480,10 @@ public final class CallService {
 			}
 			lastVideo.put(who, now);
 			videoFrame.put(who, new int[] {seq, parts, 1});
+			if (me.video == off) {
+				me.video = !off;
+				rebuildSnapshot();
+			}
 		} else {
 			// Later parts only of the frame whose first part was accepted, each once, and never empty.
 			int[] accepted = videoFrame.get(who);
@@ -651,6 +662,99 @@ public final class CallService {
 	private void changed(Call call) {
 		rebuildSnapshot();
 		push(call);
+		pushRecording(call);
+	}
+
+	/** FaceTime: tells everyone in the call who records it now (repeated on every change, so people who join see it too). */
+	private void pushRecording(Call call) {
+		for (Participant p : call.parts.values()) {
+			if (p.status != Status.IN_CALL) {
+				p.recording = false;
+				p.video = false;
+			}
+		}
+		for (Map.Entry<UUID, Participant> rec : call.parts.entrySet()) {
+			if (!rec.getValue().recording) {
+				continue;
+			}
+			PhonePayloads.CallRecording packet = new PhonePayloads.CallRecording(owner.numberOf(rec.getKey()), true);
+			for (Map.Entry<UUID, Participant> e : call.parts.entrySet()) {
+				if (!e.getKey().equals(rec.getKey()) && e.getValue().status == Status.IN_CALL) {
+					deliver(e.getKey(), packet);
+				}
+			}
+		}
+	}
+
+	/** Most game sounds one caller may send per second; the rest are dropped. */
+	static final int MAX_SOUNDS_PER_SECOND = 30;
+	private static final java.util.regex.Pattern SOUND_ID = java.util.regex.Pattern.compile("[a-z0-9_.-]{1,40}:[a-z0-9_./-]{1,80}");
+	/** Categories a call may carry: no music, jukeboxes, interface, voice or master. */
+	private static final java.util.Set<String> SOUND_SOURCES = java.util.Set.of("ambient", "blocks", "hostile", "neutral", "players", "weather");
+
+	/** FaceTime surroundings: game sounds around {@code who}, relayed to the others in the call while their camera is on. */
+	void sounds(UUID who, long id, List<PhonePayloads.CallSound> sounds) {
+		PhoneConfig config = PhoneService.config();
+		if (!config.callBackgroundAudio || !config.videoCallsEnabled || !available() || owner.isMuted(who)) {
+			return;
+		}
+		Call call = byPlayer.get(who);
+		if (call == null || call.id != id || !call.active) {
+			return;
+		}
+		Participant me = call.parts.get(who);
+		if (me == null || me.status != Status.IN_CALL || !me.video || me.muted) {
+			return;
+		}
+		long now = now();
+		if (now - me.soundWindow >= 1000) {
+			me.soundWindow = now;
+			me.soundCount = 0;
+		}
+		List<PhonePayloads.CallSound> ok = new ArrayList<>(sounds.size());
+		for (PhonePayloads.CallSound s : sounds) {
+			if (me.soundCount >= MAX_SOUNDS_PER_SECOND) {
+				break;
+			}
+			if (SOUND_ID.matcher(s.sound()).matches() && SOUND_SOURCES.contains(s.source()) && s.volume() > 0) {
+				me.soundCount++;
+				ok.add(new PhonePayloads.CallSound(s.sound(), s.source(), Math.min(s.volume(), 255), Math.max(50, Math.min(s.pitch(), 200))));
+			}
+		}
+		if (ok.isEmpty()) {
+			return;
+		}
+		PhonePayloads.CallSoundsFrom packet = new PhonePayloads.CallSoundsFrom(owner.numberOf(who), List.copyOf(ok));
+		for (Map.Entry<UUID, Participant> e : call.parts.entrySet()) {
+			UUID other = e.getKey();
+			if (other.equals(who) || e.getValue().status != Status.IN_CALL || owner.isBlocked(other, who) || owner.isBlocked(who, other)) {
+				continue;
+			}
+			deliver(other, packet);
+		}
+	}
+
+	/** FaceTime: {@code who} started or stopped recording the call; everyone else in it is told. */
+	void record(UUID who, long id, boolean on) {
+		PhoneConfig config = PhoneService.config();
+		if (on && (!config.callRecording || !config.videoCallsEnabled || !config.clipsEnabled || owner.isMuted(who))) {
+			return;
+		}
+		Call call = byPlayer.get(who);
+		if (call == null || call.id != id || !call.active) {
+			return;
+		}
+		Participant me = call.parts.get(who);
+		if (me == null || me.status != Status.IN_CALL || me.recording == on) {
+			return;
+		}
+		me.recording = on;
+		PhonePayloads.CallRecording packet = new PhonePayloads.CallRecording(owner.numberOf(who), on);
+		for (Map.Entry<UUID, Participant> e : call.parts.entrySet()) {
+			if (!e.getKey().equals(who) && e.getValue().status == Status.IN_CALL) {
+				deliver(e.getKey(), packet);
+			}
+		}
 	}
 
 	/** Depois que alguém saiu, recusou ou não atendeu: a ligação continua ou acaba? */
@@ -884,8 +988,30 @@ public final class CallService {
 				}
 			}
 		}
+		// FaceTime surroundings: callers with the camera on (and not muted) -> the people who already hear their voice.
+		Map<UUID, List<UUID>> background = new HashMap<>();
+		PhoneConfig config = PhoneService.config();
+		if (config.callBackgroundAudio && config.videoCallsEnabled) {
+			for (Call call : calls.values()) {
+				for (Map.Entry<UUID, Participant> e : call.parts.entrySet()) {
+					List<UUID> hears = listeners.get(e.getKey());
+					if (call.active && e.getValue().status == Status.IN_CALL && e.getValue().video && hears != null) {
+						background.put(e.getKey(), hears);
+					}
+				}
+			}
+		}
+		java.util.Set<UUID> muted = java.util.Set.of();
+		Map<UUID, java.util.Set<UUID>> blocks = Map.of();
+		if (!background.isEmpty()) {
+			java.util.Set<UUID> hearing = new java.util.HashSet<>();
+			background.values().forEach(hearing::addAll);
+			muted = owner.mutedNow();
+			blocks = Map.copyOf(owner.blocksOf(hearing));
+		}
 		VoiceStatus.publish(listeners.isEmpty() ? VoiceRouting.Snapshot.EMPTY
-			: new VoiceRouting.Snapshot(++snapshotVersion, Map.copyOf(listeners), Map.copyOf(where), PhoneService.config().crossDimensionCalls));
+			: new VoiceRouting.Snapshot(++snapshotVersion, Map.copyOf(listeners), Map.copyOf(where), config.crossDimensionCalls,
+				Map.copyOf(background), muted, blocks));
 	}
 
 	/** O retrato de voz publicado agora (testes). */

@@ -183,6 +183,14 @@ public interface PhoneBackend extends TileSource {
 	default void musicAudio(byte[][] frames) {
 	}
 
+	/** FaceTime: game sounds around this player in call {@code id}, for the others. */
+	default void callSounds(long id, java.util.List<dev.migzu.handyphone.net.PhonePayloads.CallSound> sounds) {
+	}
+
+	/** FaceTime: this player started or stopped recording call {@code id}. */
+	default void callRecord(long id, boolean on) {
+	}
+
 	/** FaceTime: sends one camera frame (JPEG) in call {@code id}; an empty array turns the camera off for the others. Any thread. */
 	default void callVideo(long id, byte[] jpeg) {
 	}

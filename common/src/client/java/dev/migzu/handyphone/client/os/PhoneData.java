@@ -89,6 +89,10 @@ public final class PhoneData {
 	/** Music: the server relays what nearby players listen to. */
 	/** Music: the server lets people nearby hear the phone's music (Simple Voice Chat running and allowed). */
 	public boolean musicNearbyAllowed;
+	/** FaceTime: the server relays the game sounds and voices around a caller whose camera is on. */
+	public boolean callSoundsAllowed;
+	/** FaceTime: the server lets callers record calls. */
+	public boolean callRecordingAllowed;
 	/** A voz atravessa dimensões neste servidor. */
 	public boolean callsCrossDimension = true;
 	/** A ligação do jogador agora (estado {@link #CALL_NONE} se não há). */
@@ -166,6 +170,8 @@ public final class PhoneData {
 		/** FaceTime: the newest frame from each person (by number) and when it arrived (local ms). */
 		public final Map<String, java.awt.image.BufferedImage> frames = new LinkedHashMap<>();
 		public final Map<String, Long> frameAt = new LinkedHashMap<>();
+		/** FaceTime: the others (by number) recording this call now. */
+		public final java.util.Set<String> recorders = new java.util.LinkedHashSet<>();
 
 		public void clear() {
 			id = 0;
@@ -183,6 +189,7 @@ public final class PhoneData {
 			selfie = true;
 			frames.clear();
 			frameAt.clear();
+			recorders.clear();
 		}
 
 		/** Os números das outras pessoas da ligação. */

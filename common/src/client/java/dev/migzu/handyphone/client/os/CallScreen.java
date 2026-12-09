@@ -202,6 +202,7 @@ final class CallScreen extends AppContent {
 		g.setColor(new Color(255, 255, 255, 190));
 		g.setFont(Ui.font(Font.PLAIN, 7.6f));
 		Ui.text(g, Lang.t("handyphone.facetime.label", duration((PhoneClock.millis() - call.answeredLocalMs) / 1000)), x + 10, y + 41);
+		drawRecording(g, os, call, x, y, w);
 
 		// Own camera: a rounded window in the top right corner; tapping it flips front and back.
 		float pw = 44, ph = 60, px = x + w - pw - 8, py = y + 22;
@@ -234,6 +235,40 @@ final class CallScreen extends AppContent {
 		roundButton(g, "hangup", Lang.t("handyphone.call.hangup"), cx + 38, by, RED, true, () -> os.declineCall());
 		g.setColor(new Color(255, 255, 255, 60));
 		g.fill(new RoundRectangle2D.Float(cx - 20, y + h - 8, 40, 2.4f, 2, 2));
+	}
+
+	private static final Color REC = new Color(0xFF3B30);
+
+	/**
+	 * FaceTime recording: the record button under the name (red with the time while this phone records), and a red badge on top when
+	 * someone else records the call.
+	 */
+	private void drawRecording(Graphics2D g, PhoneOS os, PhoneData.Call call, float x, float y, float w) {
+		if (!call.recorders.isEmpty()) {
+			String first = call.recorders.iterator().next();
+			String text = Lang.t("handyphone.facetime.recorded_by", os.data.displayName(first));
+			g.setFont(Ui.font(Font.BOLD, 7.2f));
+			float tw = Math.min(w - 20, Ui.textWidth(g, text) + 20), bx = x + (w - tw) / 2f;
+			g.setColor(REC);
+			g.fill(new RoundRectangle2D.Float(bx, y + 6, tw, 12, 12, 12));
+			g.setColor(Color.WHITE);
+			g.fill(new Ellipse2D.Float(bx + 5, y + 9.5f, 5, 5));
+			Ui.text(g, fit(g, text, tw - 16), bx + 13, y + 14.6f);
+		}
+		if (!os.data.callRecordingAllowed && !os.recordingCall()) {
+			return;
+		}
+		boolean on = os.recordingCall();
+		String label = on ? Lang.t("handyphone.facetime.recording") : Lang.t("handyphone.facetime.record");
+		g.setFont(Ui.font(Font.BOLD, 7.2f));
+		float bw = Ui.textWidth(g, label) + 20, bx = x + 10, by = y + 47;
+		boolean down = hit("record", bx - 2, by - 2, bw + 4, 18, PhoneSound.BUTTON, () -> os.toggleCallRecording());
+		g.setColor(on ? REC : down ? new Color(255, 255, 255, 90) : new Color(255, 255, 255, 50));
+		g.fill(new RoundRectangle2D.Float(bx, by, bw, 14, 14, 14));
+		g.setColor(on ? Color.WHITE : REC);
+		g.fill(new Ellipse2D.Float(bx + 5, by + 4.5f, 5, 5));
+		g.setColor(Color.WHITE);
+		Ui.text(g, label, bx + 13, by + 10);
 	}
 
 	/** Camera on/off in a call (FaceTime): white when on, like the mute button. */

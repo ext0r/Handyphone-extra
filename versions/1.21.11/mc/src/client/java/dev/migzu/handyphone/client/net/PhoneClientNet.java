@@ -395,9 +395,23 @@ public final class PhoneClientNet implements PhoneBackend {
 				os.applyPlaces(places);
 			}
 		});
+		ClientNet.receive(PhonePayloads.CallSoundsFrom.TYPE, packet -> {
+			boolean wanted;
+			synchronized (os) {
+				wanted = os.wantsCallSounds(packet.number());
+			}
+			if (wanted) {
+				Minecraft.getInstance().execute(() -> dev.migzu.handyphone.client.phone.CallSounds.play(packet.sounds()));
+			}
+		});
+		ClientNet.receive(PhonePayloads.CallRecording.TYPE, packet -> {
+			synchronized (os) {
+				os.applyCallRecording(packet.number(), packet.on());
+			}
+		});
 		ClientNet.receive(PhonePayloads.ExtrasInfo.TYPE, packet -> {
 			synchronized (os) {
-				os.applyExtrasInfo(packet.exploredMap(), packet.musicNearby());
+				os.applyExtrasInfo(packet.exploredMap(), packet.musicNearby(), packet.callSounds(), packet.callRecording());
 			}
 		});
 		ClientNet.receive(PhonePayloads.VideoInfo.TYPE, packet -> {
@@ -1057,5 +1071,15 @@ public final class PhoneClientNet implements PhoneBackend {
 	@Override
 	public void musicAudio(byte[][] frames) {
 		send(new PhonePayloads.MusicAudio(frames));
+	}
+
+	@Override
+	public void callSounds(long id, List<PhonePayloads.CallSound> sounds) {
+		send(new PhonePayloads.CallSounds(id, sounds));
+	}
+
+	@Override
+	public void callRecord(long id, boolean on) {
+		send(new PhonePayloads.CallRecord(id, on));
 	}
 }

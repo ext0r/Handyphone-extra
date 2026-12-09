@@ -32,9 +32,16 @@ public final class VoiceRouting {
 	 * @param where          posição dos participantes de ligações; quem não está ligado não aparece
 	 * @param crossDimension a voz atravessa dimensões
 	 */
-	public record Snapshot(long version, Map<UUID, List<UUID>> listeners, Map<UUID, Where> where, boolean crossDimension) {
+	public record Snapshot(long version, Map<UUID, List<UUID>> listeners, Map<UUID, Where> where, boolean crossDimension,
+		Map<UUID, List<UUID>> background, java.util.Set<UUID> muted, Map<UUID, java.util.Set<UUID>> blocks) {
 		public static final Snapshot EMPTY = new Snapshot(0, Map.of(), Map.of(), true);
+
+		public Snapshot(long version, Map<UUID, List<UUID>> listeners, Map<UUID, Where> where, boolean crossDimension) {
+			this(version, listeners, where, crossDimension, Map.of(), java.util.Set.of(), Map.of());
+		}
 	}
+	// background: FaceTime callers with the camera on -> who hears their surroundings; muted: admin-muted players; blocks: for each of
+	// those listeners, everyone they blocked or who blocked them (bystanders' voices must respect both).
 
 	/** O que o Simple Voice Chat já faz por conta própria entre dois jogadores (a voz de proximidade e os grupos dele). */
 	public enum Proximity {

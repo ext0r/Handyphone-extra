@@ -212,7 +212,9 @@ public final class PhoneOS {
 	}
 
 	/** Optional features the server allows (ExtrasInfo). */
-	public void applyExtrasInfo(boolean exploredMap, boolean musicNearby) {
+	public void applyExtrasInfo(boolean exploredMap, boolean musicNearby, boolean callSounds, boolean callRecording) {
+		data.callSoundsAllowed = callSounds;
+		data.callRecordingAllowed = callRecording;
 		if (data.map.exploredAllowed != exploredMap) {
 			data.map.exploredAllowed = exploredMap;
 			data.tiles.reset(data.tiles.epoch());
@@ -370,9 +372,124 @@ public final class PhoneOS {
 		dirty = true;
 	}
 
+	/** FaceTime: someone in the call recorded it (number), or stopped. */
+	public void applyCallRecording(String number, boolean on) {
+		if (data.call.state != PhoneData.CALL_ACTIVE) {
+			return;
+		}
+		if (on) {
+			data.call.recorders.add(number);
+		} else {
+			data.call.recorders.remove(number);
+		}
+		dirty = true;
+	}
+
+	/** FaceTime: game sounds around {@code number} to play quietly (the game layer plays them; this only says whether they're welcome). */
+	public boolean wantsCallSounds(String number) {
+		return data.call.state == PhoneData.CALL_ACTIVE && data.callSoundsAllowed && !data.call.minimized
+			&& data.call.parts.stream().anyMatch(p -> p.number().equals(number) && p.joined());
+	}
+
+	/** This phone records the FaceTime call now (null = not). */
+	private CallRecorder callRecorder;
+
+	boolean recordingCall() {
+		return callRecorder != null;
+	}
+
+	/** The record button on the FaceTime screen. */
+	void toggleCallRecording() {
+		if (callRecorder != null) {
+			stopCallRecording();
+			return;
+		}
+		if (data.call.state != PhoneData.CALL_ACTIVE || !data.callRecordingAllowed || !canRecordClip()) {
+			return;
+		}
+		callRecorder = CallRecorder.start();
+		backend.callRecord(data.call.id, true);
+		playSound(PhoneSound.CAMERA_TIMER_LAST);
+		dirty = true;
+	}
+
+	private void stopCallRecording() {
+		CallRecorder r = callRecorder;
+		callRecorder = null;
+		if (r == null) {
+			return;
+		}
+		backend.callRecord(data.call.id, false);
+		clipJobs++;
+		playSound(PhoneSound.CAMERA_SHUTTER);
+		dirty = true;
+		Thread worker = new Thread(() -> {
+			byte[] clip = null;
+			try {
+				clip = r.finish();
+			} catch (Exception e) {
+				clip = null;
+			}
+			byte[] done = clip;
+			synchronized (this) {
+				clipJobs = Math.max(0, clipJobs - 1);
+				if (done == null) {
+					photoNotice(Lang.t("handyphone.clip.failed"), true);
+				} else if (backend.uploadClip(done, false)) {
+					clipUploadsInFlight++;
+				} else {
+					photoNotice(Lang.t("handyphone.no_signal"), true);
+				}
+				dirty = true;
+			}
+		}, "HandyPhone-CallRecordStop");
+		worker.setDaemon(true);
+		worker.start();
+	}
+
+	/** Each step: the recording takes a picture of the call, and stops at the time or size limit or when the call ends. */
+	private void stepCallRecording() {
+		CallRecorder r = callRecorder;
+		if (r == null) {
+			return;
+		}
+		dirty = true;
+		if (data.call.state != PhoneData.CALL_ACTIVE || !data.callRecordingAllowed || r.seconds() >= data.clipMaxSeconds || r.full()) {
+			stopCallRecording();
+			return;
+		}
+		r.micOn = !data.call.muted;
+		if (r.wantsFrame()) {
+			BufferedImage picture = new BufferedImage(CallRecorder.W, CallRecorder.H, BufferedImage.TYPE_INT_RGB);
+			java.awt.Graphics2D g = picture.createGraphics();
+			try {
+				g.setRenderingHint(java.awt.RenderingHints.KEY_INTERPOLATION, java.awt.RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+				BufferedImage remote = remoteVideo(), own = ownVideo();
+				if (remote != null) {
+					AppContent.drawCover(g, remote, 0, 0, CallRecorder.W, CallRecorder.H, 0);
+				}
+				if (own != null) {
+					AppContent.drawCover(g, own, CallRecorder.W - 92, 8, 84, 63, 10);
+				}
+			} finally {
+				g.dispose();
+			}
+			r.frame(picture);
+		}
+	}
+
 	/** Each step: if the camera is on, hands the newest preview frame to the encoder thread (never encodes under the lock). */
 	private void stepFaceTime() {
-		if (!faceTimeLive()) {
+		boolean live = faceTimeLive();
+		CallSoundRelay.setCapturing(live && data.callSoundsAllowed && !data.call.muted);
+		if (live && CallSoundRelay.capturing()) {
+			List<dev.migzu.handyphone.net.PhonePayloads.CallSound> sounds = CallSoundRelay.drain();
+			if (!sounds.isEmpty()) {
+				backend.callSounds(data.call.id, sounds);
+			}
+		}
+		stepCallRecording();
+		if (!live) {
 			return;
 		}
 		BufferedImage frame = camera.preview();
@@ -1528,6 +1645,13 @@ public final class PhoneOS {
 		data.callsAvailable = false;
 		data.videoAvailable = false;
 		data.musicNearbyAllowed = false;
+		data.callSoundsAllowed = false;
+		data.callRecordingAllowed = false;
+		CallSoundRelay.setCapturing(false);
+		if (callRecorder != null) {
+			callRecorder.cancel();
+			callRecorder = null;
+		}
 		music.stop();
 		musicPausedForCall = false;
 		data.map.exploredAllowed = false;

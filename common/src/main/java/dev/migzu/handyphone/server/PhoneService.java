@@ -1208,6 +1208,8 @@ public final class PhoneService {
 		// FaceTime: frames are cheap here because CallService.video caps them per second on its own (a budget charge would kick a normal stream).
 		route(PhonePayloads.CallVideo.TYPE, 0.02, (s, pl, p) -> s.calls.video(pl.getUUID(), p.id(), p.seq(), p.part(), p.parts(), p.data()));
 		route(PhonePayloads.MusicAudio.TYPE, 0.02, (s, pl, p) -> s.music.audio(pl, p.frames()));
+		route(PhonePayloads.CallSounds.TYPE, 0.02, (s, pl, p) -> s.calls.sounds(pl.getUUID(), p.id(), p.sounds()));
+		route(PhonePayloads.CallRecord.TYPE, 0.5, (s, pl, p) -> s.calls.record(pl.getUUID(), p.id(), p.on()));
 		// scroll.in (1.4): publicar é caro (e tem limite por dia); curtir é barato, mas leva o estado (repetir não muda nada).
 		route(PhonePayloads.FeedGet.TYPE, 1, (s, pl, p) -> s.feed.onGet(pl, p));
 		route(PhonePayloads.FeedEligibleGet.TYPE, 2, (s, pl, p) -> s.feed.onEligibleGet(pl));
@@ -1240,6 +1242,37 @@ public final class PhoneService {
 			return false;
 		}
 		return true;
+	}
+
+	/** Everyone {@code who} blocked plus everyone who blocked {@code who} (FaceTime surroundings; scans all accounts once). */
+	java.util.Map<UUID, java.util.Set<UUID>> blocksOf(java.util.Set<UUID> people) {
+		java.util.Map<UUID, java.util.Set<UUID>> out = new HashMap<>();
+		for (UUID p : people) {
+			Account a = data.accounts.get(p);
+			out.put(p, new java.util.HashSet<>(a == null ? List.of() : a.blocked));
+		}
+		for (Map.Entry<UUID, Account> e : data.accounts.entrySet()) {
+			for (UUID b : e.getValue().blocked) {
+				java.util.Set<UUID> set = out.get(b);
+				if (set != null) {
+					set.add(e.getKey());
+				}
+			}
+		}
+		out.replaceAll((k, v) -> java.util.Set.copyOf(v));
+		return out;
+	}
+
+	/** Accounts muted by an admin right now. */
+	java.util.Set<UUID> mutedNow() {
+		long now = clock.getAsLong();
+		java.util.Set<UUID> out = new java.util.HashSet<>();
+		for (Map.Entry<UUID, Account> e : data.accounts.entrySet()) {
+			if (e.getValue().mutedUntil > now) {
+				out.add(e.getKey());
+			}
+		}
+		return java.util.Set.copyOf(out);
 	}
 
 	/** A conta está silenciada pelo administrador agora? */

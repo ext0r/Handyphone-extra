@@ -143,6 +143,13 @@ public final class PhoneConfig {
 	public boolean musicNearbyEnabled = true;
 	/** Blocks around a player who hear their music. */
 	public int musicNearbyDistance = 12;
+	/**
+	 * FaceTime surroundings: while a caller's camera is on, the others also hear the game sounds around them and the voices of players near
+	 * them (Simple Voice Chat, volume bar "Call background"). Phone music from other players is never sent.
+	 */
+	public boolean callBackgroundAudio = true;
+	/** FaceTime: callers can record the call (both pictures and everyone's voices) as a clip; everyone in the call sees a red badge. */
+	public boolean callRecording = true;
 
 	/** Liga o scroll.in (fotos públicas para o servidor todo, 1.4). Desligado, o servidor recusa tudo e o ícone some do celular. */
 	public boolean publicFeed = true;
@@ -208,7 +215,7 @@ public final class PhoneConfig {
 		} catch (IOException | RuntimeException e) {
 			HandyPhoneCore.LOGGER.error(
 				"HandyPhone: {} couldn't be read ({}). For safety these were turned OFF: liveLocationEnabled, mapTilesEnabled, "
-					+ "locationMessagesEnabled, allowComputerUpload, photosEnabled, callsEnabled, videoCallsEnabled, exploredMapEnabled, musicNearbyEnabled, publicFeed, clipsEnabled, clipVoiceRecording and allowComputerGifs. The file was not changed; fix the error and restart the server.",
+					+ "locationMessagesEnabled, allowComputerUpload, photosEnabled, callsEnabled, videoCallsEnabled, exploredMapEnabled, musicNearbyEnabled, callBackgroundAudio, callRecording, publicFeed, clipsEnabled, clipVoiceRecording and allowComputerGifs. The file was not changed; fix the error and restart the server.",
 				file, e.toString()
 			);
 			return failClosed();
@@ -238,6 +245,8 @@ public final class PhoneConfig {
 		config.videoCallsEnabled = false;
 		config.exploredMapEnabled = false;
 		config.musicNearbyEnabled = false;
+		config.callBackgroundAudio = false;
+		config.callRecording = false;
 		// O feed é público: um erro de vírgula não pode ligá-lo de volta.
 		config.publicFeed = false;
 		// Clipes gravam a voz de quem está perto: um erro de vírgula não pode ligar de volta nada disso.

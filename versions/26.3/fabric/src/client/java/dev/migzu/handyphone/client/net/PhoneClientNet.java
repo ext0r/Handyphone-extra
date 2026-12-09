@@ -390,9 +390,23 @@ public final class PhoneClientNet implements PhoneBackend {
 				os.applyPlaces(places);
 			}
 		});
+		FabricClientNet.receive(PhonePayloads.CallSoundsFrom.TYPE, (packet, ctx) -> {
+			boolean wanted;
+			synchronized (os) {
+				wanted = os.wantsCallSounds(packet.number());
+			}
+			if (wanted) {
+				Minecraft.getInstance().execute(() -> dev.migzu.handyphone.client.phone.CallSounds.play(packet.sounds()));
+			}
+		});
+		FabricClientNet.receive(PhonePayloads.CallRecording.TYPE, (packet, ctx) -> {
+			synchronized (os) {
+				os.applyCallRecording(packet.number(), packet.on());
+			}
+		});
 		FabricClientNet.receive(PhonePayloads.ExtrasInfo.TYPE, (packet, ctx) -> {
 			synchronized (os) {
-				os.applyExtrasInfo(packet.exploredMap(), packet.musicNearby());
+				os.applyExtrasInfo(packet.exploredMap(), packet.musicNearby(), packet.callSounds(), packet.callRecording());
 			}
 		});
 		FabricClientNet.receive(PhonePayloads.VideoInfo.TYPE, (packet, ctx) -> {
@@ -1052,5 +1066,15 @@ public final class PhoneClientNet implements PhoneBackend {
 	@Override
 	public void musicAudio(byte[][] frames) {
 		send(new PhonePayloads.MusicAudio(frames));
+	}
+
+	@Override
+	public void callSounds(long id, List<PhonePayloads.CallSound> sounds) {
+		send(new PhonePayloads.CallSounds(id, sounds));
+	}
+
+	@Override
+	public void callRecord(long id, boolean on) {
+		send(new PhonePayloads.CallRecord(id, on));
 	}
 }
